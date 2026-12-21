@@ -138,7 +138,52 @@ def test_json_result_push_and_run_crud(session_client: TestClient, project):
     assert session_client.get(f"/api/v1/runs/{run_id}").status_code == 404
 
 
-def test_import_validation(session_client: TestClient, project):
+
+def test_manual_run_case_snapshot_defaults_to_all_and_supports_selection(
+    session_client: TestClient, project
+):
+    project_id = project["id"]
+    created_ids = []
+    for name in ("Case A", "Case B", "Case C"):
+        response = session_client.post(
+            f"/api/v1/projects/{project_id}/cases",
+            json={"name": name, "class_name": "ManualTest"},
+        )
+        assert response.status_code == 201, response.text
+        created_ids.append(response.json()["id"])
+
+    default_run = session_client.post(
+        f"/api/v1/projects/{project_id}/runs", json={"name": "all-cases-run"}
+    )
+    assert default_run.status_code == 201, default_run.text
+    default_metadata = default_run.json()["metadata"]
+    assert default_metadata["selected_case_ids"] == created_ids
+
+    selected_run = session_client.post(
+        f"/api/v1/projects/{project_id}/runs",
+        json={"name": "selected-cases-run", "selected_case_ids": [created_ids[2], created_ids[0]]},
+    )
+    assert selected_run.status_code == 201, selected_run.text
+    assert selected_run.json()["metadata"]["selected_case_ids"] == [created_ids[2], created_ids[0]]
+
+    invalid = session_client.post(
+        f"/api/v1/projects/{project_id}/runs",
+        json={"name": "invalid-selection", "selected_case_ids": [999999]},
+    )
+    assert invalid.status_code == 400
+
+    updated = session_client.patch(
+        f"/api/v1/runs/{selected_run.json()['id']}",
+        json={"selected_case_ids": [created_ids[1]]},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["metadata"]["selected_case_ids"] == [created_ids[1]]
+
+    detail = session_client.get(f"/runs/{selected_run.json()['id']}")
+    assert detail.status_code == 200
+    assert "Case B" in detail.text
+    assert "已选择用例" in detail.text
+
     missing_name = _upload(session_client, project["id"])
     assert missing_name.status_code == 400
 

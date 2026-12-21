@@ -69,6 +69,28 @@ def _build_folder_tree(folders: list[Folder], direct_counts: dict[int, int]) -> 
     return roots
 
 
+def _case_options(db: Session, project_id: int) -> list[dict]:
+    folders = {
+        folder.id: folder.path
+        for folder in db.scalars(select(Folder).where(Folder.project_id == project_id))
+    }
+    cases = db.scalars(
+        select(Case)
+        .where(Case.project_id == project_id)
+        .order_by(Case.name, Case.id)
+    ).all()
+    return [
+        {
+            "id": case.id,
+            "name": case.name,
+            "identifier": case.identifier,
+            "folder_path": folders.get(case.folder_id),
+            "automated": case.automated,
+        }
+        for case in cases
+    ]
+
+
 @router.get("/login", response_class=HTMLResponse)
 def login_page(request: Request, db: Session = Depends(get_db)):
     if _current_user(request, db) is not None:
@@ -140,6 +162,7 @@ def project_overview_page(project_id: int, request: Request, db: Session = Depen
             .limit(100)
         )
     ]
+    case_options = _case_options(db, project_id)
 
     return templates.TemplateResponse(
         request,
@@ -156,6 +179,7 @@ def project_overview_page(project_id: int, request: Request, db: Session = Depen
             "tags": tags[:12],
             "latest_summary": latest_summary,
             "run_options": run_options,
+            "case_options": case_options,
         },
     )
 
@@ -355,6 +379,7 @@ def runs_page(
             .limit(100)
         )
     ]
+    case_options = _case_options(db, project_id)
 
     def page_url(target_page: int) -> str:
         params: dict[str, object] = {}
@@ -379,6 +404,7 @@ def runs_page(
             "prev_url": page_url(page - 1) if page > 1 else None,
             "next_url": page_url(page + 1) if page < pages else None,
             "run_options": run_options,
+            "case_options": case_options,
         },
     )
 
@@ -451,6 +477,15 @@ def run_page(
         "skipped": summary.skipped,
     }
     by_class = sorted(summary.by_class, key=lambda item: (-item.total, item.class_name))
+    selected_case_ids = (run.run_metadata or {}).get("selected_case_ids", [])
+    if not isinstance(selected_case_ids, list):
+        selected_case_ids = []
+    selected_case_rows = db.scalars(
+        select(Case)
+        .where(Case.project_id == run.project_id, Case.id.in_(selected_case_ids))
+        .order_by(Case.name, Case.id)
+    ).all() if selected_case_ids else []
+    selected_cases = [serialize_case(case) for case in selected_case_rows]
 
     return templates.TemplateResponse(
         request,
@@ -471,6 +506,8 @@ def run_page(
             "filter_q": q or "",
             "status_urls": status_urls,
             "status_counts": status_counts,
+            "selected_cases": selected_cases,
+            "selected_case_count": len(selected_case_ids),
             "prev_url": page_url(page - 1) if page > 1 else None,
             "next_url": page_url(page + 1) if page < pages else None,
         },

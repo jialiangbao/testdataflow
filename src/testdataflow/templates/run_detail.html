@@ -158,6 +158,26 @@
       </dl>
     </section>
 
+    <section class="card selected-cases-card">
+      <div class="card-header">
+        <div><h2>已选择用例</h2><p class="muted small">创建运行时保存的用例快照</p></div>
+        <span class="badge type">{{ selected_case_count }} 条</span>
+      </div>
+      {% if selected_cases %}
+      <div class="selected-case-list">
+        {% for case in selected_cases[:30] %}
+        <a href="/projects/{{ project.id }}/cases?case={{ case.id }}" class="selected-case-row">
+          <span class="selected-case-index">{{ loop.index }}</span>
+          <span><strong>{{ case.name }}</strong><small class="muted mono">{{ case.identifier }}</small></span>
+        </a>
+        {% endfor %}
+      </div>
+      {% if selected_case_count > 30 %}<p class="muted small selected-case-more">还有 {{ selected_case_count - 30 }} 条用例，请到用例库查看。</p>{% endif %}
+      {% else %}
+      <div class="empty-inline"><p class="muted small">此运行未选择用例。</p></div>
+      {% endif %}
+    </section>
+
     {% if by_class %}
     <section class="card">
       <div class="card-header"><h2>按类分布</h2></div>

@@ -74,6 +74,35 @@
     return date.toLocaleString('zh-CN', { hour12: false });
   };
 
+  const casePicker = (root) => {
+    const search = root.querySelector('[data-case-search]');
+    const options = [...root.querySelectorAll('[data-case-option]')];
+    const checkboxes = () => [...root.querySelectorAll('[data-case-checkbox]')];
+    const refresh = () => {
+      const keyword = (search?.value || '').trim().toLowerCase();
+      options.forEach((option) => {
+        option.hidden = !!keyword && !option.dataset.search.includes(keyword);
+      });
+      const selected = checkboxes().filter((checkbox) => checkbox.checked).length;
+      const count = root.querySelector('[data-case-count]');
+      if (count) count.textContent = `${selected} / ${checkboxes().length} 已选择`;
+    };
+    search?.addEventListener('input', refresh);
+    root.querySelector('[data-case-select-all]')?.addEventListener('click', () => {
+      checkboxes().forEach((checkbox) => { checkbox.checked = true; });
+      refresh();
+    });
+    root.querySelector('[data-case-clear]')?.addEventListener('click', () => {
+      checkboxes().forEach((checkbox) => { checkbox.checked = false; });
+      refresh();
+    });
+    root.addEventListener('change', (event) => {
+      if (event.target.matches('[data-case-checkbox]')) refresh();
+    });
+    refresh();
+    return { getSelected: () => checkboxes().filter((checkbox) => checkbox.checked).map((checkbox) => Number(checkbox.value)) };
+  };
+
   document.addEventListener('click', (event) => {
     const opener = event.target.closest('[data-open-dialog]');
     if (opener) openDialog(opener.dataset.openDialog);
@@ -103,5 +132,5 @@
     }
   });
 
-  window.TDF = { toast, api, confirm: confirmDialog, openDialog, fmtDate };
+  window.TDF = { toast, api, confirm: confirmDialog, openDialog, fmtDate, casePicker };
 })();

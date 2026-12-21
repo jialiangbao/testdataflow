@@ -7,7 +7,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..junit import ParsedResult, parse_junit
-from ..models import Project, TestResult, TestRun, utcnow
+from ..models import Case, Project, TestResult, TestRun, utcnow
 from ..schemas import (
     ImportResponse,
     ResultIn,
@@ -60,6 +60,30 @@ def _parse_metadata(raw: str | None) -> dict:
     return value
 
 
+def _validated_case_ids(
+    db: Session, project_id: int, selected_case_ids: list[int] | None
+) -> list[int]:
+    if selected_case_ids is None:
+        rows = db.scalars(
+            select(Case.id).where(Case.project_id == project_id).order_by(Case.id)
+        ).all()
+        return list(rows)
+    ids = list(dict.fromkeys(selected_case_ids))
+    if not ids:
+        return []
+    rows = db.scalars(
+        select(Case.id).where(Case.project_id == project_id, Case.id.in_(ids))
+    ).all()
+    valid = set(rows)
+    invalid = [case_id for case_id in ids if case_id not in valid]
+    if invalid:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Selected cases do not belong to project: {invalid[:10]}",
+        )
+    return ids
+
+
 def _import_response(db: Session, run: TestRun, imported: int, updated: int) -> ImportResponse:
     summary = summarize_run(db, run.id)
     return ImportResponse(
@@ -104,6 +128,10 @@ def create_run(
     context: AuthContext = Depends(require_scope("write")),
 ) -> RunOut:
     _get_project(db, project_id)
+    metadata = dict(payload.metadata)
+    metadata["selected_case_ids"] = _validated_case_ids(
+        db, project_id, payload.selected_case_ids
+    )
     run = TestRun(
         project_id=project_id,
         name=payload.name.strip(),
@@ -111,7 +139,7 @@ def create_run(
         status="OPEN",
         note=payload.note,
         allure_url=payload.allure_url,
-        run_metadata=payload.metadata,
+        run_metadata=metadata,
         created_by_id=context.user.id,
     )
     db.add(run)
@@ -138,6 +166,7 @@ def update_run(
 ) -> RunOut:
     run = _get_run(db, run_id)
     data = payload.model_dump(exclude_unset=True)
+    selected_case_ids = data.pop("selected_case_ids", None)
     if "name" in data and data["name"] is not None:
         run.name = data["name"].strip()
     if "note" in data:
@@ -146,6 +175,12 @@ def update_run(
         run.allure_url = data["allure_url"]
     if "metadata" in data and data["metadata"] is not None:
         run.run_metadata = data["metadata"]
+    if selected_case_ids is not None:
+        metadata = dict(run.run_metadata or {})
+        metadata["selected_case_ids"] = _validated_case_ids(
+            db, run.project_id, selected_case_ids
+        )
+        run.run_metadata = metadata
     db.commit()
     db.refresh(run)
     return _run_out(db, run)

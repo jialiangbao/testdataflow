@@ -187,6 +187,7 @@ class RunCreate(BaseModel):
     note: str | None = None
     allure_url: str | None = Field(default=None, max_length=1024)
     metadata: dict = Field(default_factory=dict)
+    selected_case_ids: list[int] | None = None
 
 
 class RunUpdate(BaseModel):
@@ -194,6 +195,7 @@ class RunUpdate(BaseModel):
     note: str | None = None
     allure_url: str | None = Field(default=None, max_length=1024)
     metadata: dict | None = None
+    selected_case_ids: list[int] | None = None
 
 
 class RunOut(BaseModel):

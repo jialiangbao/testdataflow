@@ -214,6 +214,26 @@
       <label class="field"><span>备注</span>
         <textarea name="note" rows="3" placeholder="可选"></textarea>
       </label>
+      <div class="case-picker" id="overview-case-picker">
+        <div class="case-picker-head">
+          <div><strong>加入用例库用例</strong><span class="muted small">默认全选，可搜索后取消不需要的用例</span></div>
+          <span class="case-picker-count" data-case-count></span>
+        </div>
+        <div class="case-picker-tools">
+          <div class="search-box grow">{{ icon('search') }}<input data-case-search placeholder="搜索用例名称、标识或目录"></div>
+          <button type="button" class="btn small" data-case-select-all>全选</button>
+          <button type="button" class="btn small ghost" data-case-clear>清空</button>
+        </div>
+        <div class="case-picker-list">
+          {% for case in case_options %}
+          <label class="case-option" data-case-option data-search="{{ (case.name ~ ' ' ~ case.identifier ~ ' ' ~ (case.folder_path or ''))|lower }}">
+            <input type="checkbox" data-case-checkbox value="{{ case.id }}" checked>
+            <span><strong>{{ case.name }}</strong><small class="muted mono">{{ case.identifier }}</small></span>
+            {% if case.folder_path %}<em>{{ case.folder_path }}</em>{% endif %}
+          </label>
+          {% endfor %}
+        </div>
+      </div>
       <div class="form-error" id="run-create-error"></div>
     </div>
     <div class="dialog-footer">
@@ -258,6 +278,7 @@
 <script>
   const projectId = {{ project.id }};
   const projectName = {{ project.name|tojson }};
+  const overviewCasePicker = TDF.casePicker(document.getElementById('overview-case-picker'));
 
   const editForm = document.getElementById('project-edit-form');
   editForm.addEventListener('submit', async (event) => {
@@ -301,6 +322,7 @@
         body: {
           name: runForm.elements.name.value.trim(),
           note: runForm.elements.note.value.trim() || null,
+          selected_case_ids: overviewCasePicker.getSelected(),
         },
       });
       TDF.toast('测试运行已创建', 'success');
