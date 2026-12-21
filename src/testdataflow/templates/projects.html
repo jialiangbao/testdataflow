@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}项目 · TestDataFlow{% endblock %}
+{% block breadcrumbs %}<span class="crumb-current">项目</span>{% endblock %}
+{% block topbar_actions %}
+<button class="btn primary" data-open-dialog="project-create-dialog">{{ icon('plus') }} 新建项目</button>
+{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>项目</h1>
+    <p class="muted">管理测试项目、用例库与测试运行</p>
+  </div>
+  <div class="search-box" id="project-search-box">
+    {{ icon('search') }}
+    <input id="project-search" placeholder="搜索项目名称或 Key" autocomplete="off">
+  </div>
+</div>
+
+{% if projects %}
+<div class="project-grid" id="project-grid">
+  {% for item in projects %}
+  {% set p = item.project %}
+  <article class="project-card" data-project-id="{{ p.id }}" data-search="{{ (p.name ~ ' ' ~ p.key ~ ' ' ~ (p.description or ''))|lower }}">
+    <div class="project-card-actions">
+      <button type="button" class="icon-btn" title="编辑项目"
+              data-edit-project
+              data-id="{{ p.id }}"
+              data-name="{{ p.name }}"
+              data-key="{{ p.key }}"
+              data-description="{{ p.description or '' }}">{{ icon('edit') }}</button>
+      <button type="button" class="icon-btn danger-hover" title="删除项目"
+              data-delete-project data-id="{{ p.id }}" data-name="{{ p.name }}">{{ icon('trash') }}</button>
+    </div>
+    <a class="project-card-main" href="/projects/{{ p.id }}">
+      <div class="project-card-top">
+        <span class="project-key-badge">{{ p.key }}</span>
+        {% if p.description %}<span class="project-desc">{{ p.description }}</span>{% else %}<span class="project-desc muted">暂无描述</span>{% endif %}
+      </div>
+      <h2 class="project-title">{{ p.name }}</h2>
+      <div class="project-card-stats">
+        <div><strong>{{ p.case_count }}</strong><span>用例</span></div>
+        <div><strong>{{ p.automated_case_count }}</strong><span>自动化</span></div>
+        <div><strong>{{ p.run_count }}</strong><span>运行</span></div>
+      </div>
+      <div class="project-card-foot">
+        {% if item.latest_run %}
+        <span class="muted">{{ icon('clock') }} 最近运行：{{ item.latest_run.name }}</span>
+        {% else %}
+        <span class="muted">{{ icon('clock') }} 暂无测试运行</span>
+        {% endif %}
+      </div>
+    </a>
+  </article>
+  {% endfor %}
+</div>
+<div id="project-empty" class="empty-state" hidden>
+  {{ icon('search') }}
+  <h3>没有匹配的项目</h3>
+  <p class="muted">换一个关键词试试。</p>
+</div>
+{% else %}
+<div class="empty-state big">
+  <div class="empty-icon">{{ icon('folder') }}</div>
+  <h3>还没有项目</h3>
+  <p class="muted">创建第一个项目，开始管理用例和测试运行。</p>
+  <button class="btn primary" data-open-dialog="project-create-dialog">{{ icon('plus') }} 新建项目</button>
+</div>
+{% endif %}
+
+<dialog id="project-create-dialog" class="dialog">
+  <form id="project-create-form" class="dialog-form">
+    <div class="dialog-header">
+      <h3>新建项目</h3>
+      <button type="button" class="icon-btn" data-close-dialog>{{ icon('x') }}</button>
+    </div>
+    <div class="dialog-body form-stack">
+      <label class="field"><span>项目名称 <em>*</em></span>
+        <input name="name" required placeholder="如 HyperFileLens">
+      </label>
+      <label class="field"><span>项目 Key</span>
+        <input name="key" placeholder="可选，如 HFL；留空自动生成" maxlength="32">
+      </label>
+      <label class="field"><span>描述</span>
+        <textarea name="description" rows="3" placeholder="项目说明（可选）"></textarea>
+      </label>
+      <div class="form-error" id="project-create-error"></div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn" data-close-dialog>取消</button>
+      <button type="submit" class="btn primary">创建项目</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="project-edit-dialog" class="dialog">
+  <form id="project-edit-form" class="dialog-form">
+    <input type="hidden" name="id">
+    <div class="dialog-header">
+      <h3>编辑项目</h3>
+      <button type="button" class="icon-btn" data-close-dialog>{{ icon('x') }}</button>
+    </div>
+    <div class="dialog-body form-stack">
+      <label class="field"><span>项目名称 <em>*</em></span>
+        <input name="name" required>
+      </label>
+      <label class="field"><span>项目 Key</span>
+        <input name="key" disabled title="项目 Key 创建后不可修改">
+      </label>
+      <label class="field"><span>描述</span>
+        <textarea name="description" rows="3"></textarea>
+      </label>
+      <div class="form-error" id="project-edit-error"></div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn" data-close-dialog>取消</button>
+      <button type="submit" class="btn primary">保存修改</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script>
+  const createForm = document.getElementById('project-create-form');
+  createForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = new FormData(createForm);
+    const errorBox = document.getElementById('project-create-error');
+    errorBox.textContent = '';
+    const body = { name: form.get('name').trim(), description: form.get('description').trim() || null };
+    if (form.get('key').trim()) body.key = form.get('key').trim();
+    try {
+      const project = await TDF.api('/api/v1/projects', { method: 'POST', body });
+      TDF.toast('项目已创建', 'success');
+      location.href = `/projects/${project.id}`;
+    } catch (err) {
+      errorBox.textContent = err.message;
+    }
+  });
+
+  const editDialog = document.getElementById('project-edit-dialog');
+  const editForm = document.getElementById('project-edit-form');
+  document.querySelectorAll('[data-edit-project]').forEach((button) => {
+    button.addEventListener('click', () => {
+      editForm.elements.id.value = button.dataset.id;
+      editForm.elements.name.value = button.dataset.name;
+      editForm.elements.key.value = button.dataset.key;
+      editForm.elements.description.value = button.dataset.description;
+      document.getElementById('project-edit-error').textContent = '';
+      editDialog.showModal();
+    });
+  });
+  editForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const id = editForm.elements.id.value;
+    const errorBox = document.getElementById('project-edit-error');
+    errorBox.textContent = '';
+    try {
+      await TDF.api(`/api/v1/projects/${id}`, {
+        method: 'PATCH',
+        body: { name: editForm.elements.name.value.trim(), description: editForm.elements.description.value.trim() || null },
+      });
+      TDF.toast('项目已更新', 'success');
+      editDialog.close();
+      location.reload();
+    } catch (err) {
+      errorBox.textContent = err.message;
+    }
+  });
+
+  document.querySelectorAll('[data-delete-project]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const ok = await TDF.confirm(`确定删除项目「${button.dataset.name}」吗？其下的用例和测试运行会一并删除，且无法恢复。`, '删除项目');
+      if (!ok) return;
+      try {
+        await TDF.api(`/api/v1/projects/${button.dataset.id}`, { method: 'DELETE' });
+        TDF.toast('项目已删除', 'success');
+        location.reload();
+      } catch (err) {
+        TDF.toast(err.message, 'error');
+      }
+    });
+  });
+
+  const searchInput = document.getElementById('project-search');
+  if (searchInput) {
+    searchInput.addEventListener('input', () => {
+      const keyword = searchInput.value.trim().toLowerCase();
+      const cards = document.querySelectorAll('.project-card');
+      let visible = 0;
+      cards.forEach((card) => {
+        const match = !keyword || card.dataset.search.includes(keyword);
+        card.hidden = !match;
+        if (match) visible += 1;
+      });
+      const empty = document.getElementById('project-empty');
+      if (empty) empty.hidden = visible > 0;
+    });
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ project.name }} · TestDataFlow{% endblock %}
+{% block breadcrumbs %}
+<a href="/">项目</a><span class="crumb-sep">/</span><span class="crumb-current">{{ project.key }}</span>
+{% endblock %}
+{% block topbar_actions %}
+<button class="btn" data-open-dialog="project-edit-dialog">{{ icon('edit') }} 编辑项目</button>
+<button class="btn danger-ghost" id="delete-project-btn">{{ icon('trash') }} 删除项目</button>
+{% endblock %}
+{% block content %}
+<section class="project-hero">
+  <div class="project-hero-main">
+    <div class="project-hero-badge">{{ project.key }}</div>
+    <div>
+      <h1>{{ project.name }}</h1>
+      <p class="muted">{{ project.description or '暂无项目描述' }}</p>
+      <div class="meta-line">
+        <span>{{ icon('clock') }} 创建于 {{ project.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+        {% if project.updated_at %}<span>最近更新 {{ project.updated_at.strftime('%Y-%m-%d %H:%M') }}</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="hero-actions">
+    <a class="btn primary" href="/projects/{{ project.id }}/cases?new=1">{{ icon('plus') }} 新建用例</a>
+    <button class="btn" data-open-dialog="run-create-dialog">{{ icon('play') }} 新建测试运行</button>
+    <button class="btn" data-open-dialog="import-dialog">{{ icon('upload') }} 导入 JUnit 结果</button>
+  </div>
+</section>
+
+<div class="stat-grid">
+  <div class="stat-card">
+    <div class="stat-icon tint-indigo">{{ icon('file') }}</div>
+    <div class="stat-body">
+      <div class="stat-label">用例总数</div>
+      <div class="stat-value">{{ project.case_count }}</div>
+      <div class="stat-sub">{{ folder_count }} 个目录 · {{ tag_count }} 个标签</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon tint-emerald">{{ icon('check-circle') }}</div>
+    <div class="stat-body">
+      <div class="stat-label">自动化用例</div>
+      <div class="stat-value">{{ project.automated_case_count }}</div>
+      <div class="stat-sub">
+        {% if project.case_count %}占比 {{ '%.1f'|format(project.automated_case_count / project.case_count * 100) }}%{% else %}暂无数据{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon tint-sky">{{ icon('play') }}</div>
+    <div class="stat-body">
+      <div class="stat-label">测试运行</div>
+      <div class="stat-value">{{ project.run_count }}</div>
+      <div class="stat-sub">{% if project.latest_run_at %}最近 {{ project.latest_run_at.strftime('%m-%d %H:%M') }}{% else %}暂无运行{% endif %}</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon tint-amber">{{ icon('alert') }}</div>
+    <div class="stat-body">
+      <div class="stat-label">最近通过率</div>
+      <div class="stat-value">{% if latest_summary %}{{ latest_summary.pass_rate }}%{% else %}—{% endif %}</div>
+      <div class="stat-sub">
+        {% if latest_summary %}{{ latest_summary.passed }}/{{ latest_summary.total }} 通过{% else %}导入测试结果后展示{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overview-grid">
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2>最近测试运行</h2>
+        <p class="muted small">最新 5 次运行概览</p>
+      </div>
+      <a class="card-link" href="/projects/{{ project.id }}/runs">查看全部 {{ icon('chevron-right') }}</a>
+    </div>
+    {% if recent_runs %}
+    <div class="run-list">
+      {% for item in recent_runs %}
+      {% set run = item.run %}
+      {% set s = item.summary %}
+      <div class="run-row">
+        <div class="run-row-main">
+          <a class="run-row-title" href="/runs/{{ run.id }}">{{ run.name }}</a>
+          <div class="run-row-meta">
+            <span class="badge type">{{ run.run_type }}</span>
+            <span class="badge status-{{ run.status|lower }}">{{ run.status }}</span>
+            <span class="muted small">{{ run.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+          </div>
+        </div>
+        <div class="run-row-stats">
+          <span class="chip pass">{{ s.passed }} 通过</span>
+          {% if s.failed %}<span class="chip fail">{{ s.failed }} 失败</span>{% endif %}
+          {% if s.error %}<span class="chip error">{{ s.error }} 错误</span>{% endif %}
+          {% if s.skipped %}<span class="chip skip">{{ s.skipped }} 跳过</span>{% endif %}
+          <span class="pass-rate">{{ s.pass_rate }}%</span>
+        </div>
+        <div class="progress"><span style="width: {{ s.pass_rate }}%"></span></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-inline">
+      {{ icon('play') }}
+      <p class="muted">还没有测试运行，可以新建运行或导入一份 JUnit 报告。</p>
+      <button class="btn primary" data-open-dialog="import-dialog">{{ icon('upload') }} 导入 JUnit 结果</button>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2>最近更新用例</h2>
+        <p class="muted small">最近编辑的用例</p>
+      </div>
+      <a class="card-link" href="/projects/{{ project.id }}/cases">打开用例库 {{ icon('chevron-right') }}</a>
+    </div>
+    {% if recent_cases %}
+    <div class="case-mini-list">
+      {% for case in recent_cases %}
+      <a class="case-mini-row" href="/projects/{{ project.id }}/cases?case={{ case.id }}">
+        <div class="case-mini-main">
+          <div class="case-mini-title">{{ case.name }}</div>
+          <div class="case-mini-sub">{{ case.identifier }}</div>
+        </div>
+        <div class="case-mini-meta">
+          {% if case.automated %}<span class="badge auto">自动化</span>{% endif %}
+          {% for tag in case.tags[:2] %}<span class="tag">{{ tag }}</span>{% endfor %}
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-inline">
+      {{ icon('file') }}
+      <p class="muted">用例库为空，可以先创建一条用例。</p>
+      <a class="btn primary" href="/projects/{{ project.id }}/cases?new=1">{{ icon('plus') }} 新建用例</a>
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+<div class="overview-grid bottom">
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2>标签</h2>
+        <p class="muted small">用例库中的常用标签</p>
+      </div>
+    </div>
+    {% if tags %}
+    <div class="tag-cloud">
+      {% for tag in tags %}
+      <a class="tag tag-link" href="/projects/{{ project.id }}/cases?tag={{ tag|urlencode }}">{{ tag }}</a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted small">暂无标签，可在编辑用例时填写。</p>
+    {% endif %}
+  </section>
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2>API 接入提示</h2>
+        <p class="muted small">使用 API Key 直接同步结果或用例</p>
+      </div>
+      <a class="card-link" href="/tokens">管理 API Keys {{ icon('chevron-right') }}</a>
+    </div>
+    <pre class="code-block">curl -X POST "$HOST/api/v1/projects/{{ project.id }}/runs/import" \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "name={{ project.key }}--Scheduled-$(date +%Y%m%d%H%M)" \
+  -F "files=@junit.xml"</pre>
+  </section>
+</div>
+
+<dialog id="project-edit-dialog" class="dialog">
+  <form id="project-edit-form" class="dialog-form">
+    <div class="dialog-header">
+      <h3>编辑项目</h3>
+      <button type="button" class="icon-btn" data-close-dialog>{{ icon('x') }}</button>
+    </div>
+    <div class="dialog-body form-stack">
+      <label class="field"><span>项目名称 <em>*</em></span>
+        <input name="name" required value="{{ project.name }}">
+      </label>
+      <label class="field"><span>项目 Key</span>
+        <input name="key" disabled value="{{ project.key }}">
+      </label>
+      <label class="field"><span>描述</span>
+        <textarea name="description" rows="3">{{ project.description or '' }}</textarea>
+      </label>
+      <div class="form-error" id="project-edit-error"></div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn" data-close-dialog>取消</button>
+      <button type="submit" class="btn primary">保存修改</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="run-create-dialog" class="dialog">
+  <form id="run-create-form" class="dialog-form">
+    <div class="dialog-header">
+      <h3>新建测试运行</h3>
+      <button type="button" class="icon-btn" data-close-dialog>{{ icon('x') }}</button>
+    </div>
+    <div class="dialog-body form-stack">
+      <label class="field"><span>运行名称 <em>*</em></span>
+        <input name="name" required placeholder="如 {{ project.key }}--0.3.26-Scheduled-20261221">
+      </label>
+      <label class="field"><span>备注</span>
+        <textarea name="note" rows="3" placeholder="可选"></textarea>
+      </label>
+      <div class="form-error" id="run-create-error"></div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn" data-close-dialog>取消</button>
+      <button type="submit" class="btn primary">创建</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="import-dialog" class="dialog">
+  <form id="import-form" class="dialog-form">
+    <div class="dialog-header">
+      <h3>导入 JUnit 结果</h3>
+      <button type="button" class="icon-btn" data-close-dialog>{{ icon('x') }}</button>
+    </div>
+    <div class="dialog-body form-stack">
+      <p class="muted small">上传 JUnit XML 直接写入测试运行，无需登记用例或维护 ID 映射。</p>
+      <label class="field"><span>JUnit XML 文件 <em>*</em></span>
+        <input type="file" name="files" accept=".xml,application/xml,text/xml" multiple required>
+      </label>
+      <label class="field"><span>新运行名称</span>
+        <input name="name" placeholder="留空则追加到下方选择的已有运行">
+      </label>
+      <label class="field"><span>或追加到已有运行</span>
+        <select name="run_id">
+          <option value="">不追加（按上方名称新建/更新）</option>
+          {% for option in run_options %}
+          <option value="{{ option.id }}">#{{ option.id }} · {{ option.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="form-error" id="import-error"></div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn" data-close-dialog>取消</button>
+      <button type="submit" class="btn primary">{{ icon('upload') }} 开始导入</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script>
+  const projectId = {{ project.id }};
+  const projectName = {{ project.name|tojson }};
+
+  const editForm = document.getElementById('project-edit-form');
+  editForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const errorBox = document.getElementById('project-edit-error');
+    errorBox.textContent = '';
+    try {
+      await TDF.api(`/api/v1/projects/${projectId}`, {
+        method: 'PATCH',
+        body: {
+          name: editForm.elements.name.value.trim(),
+          description: editForm.elements.description.value.trim() || null,
+        },
+      });
+      TDF.toast('项目已更新', 'success');
+      location.reload();
+    } catch (err) {
+      errorBox.textContent = err.message;
+    }
+  });
+
+  document.getElementById('delete-project-btn').addEventListener('click', async () => {
+    const ok = await TDF.confirm(`确定删除项目「${projectName}」吗？其下的用例和测试运行会一并删除，且无法恢复。`, '删除项目');
+    if (!ok) return;
+    try {
+      await TDF.api(`/api/v1/projects/${projectId}`, { method: 'DELETE' });
+      location.href = '/';
+    } catch (err) {
+      TDF.toast(err.message, 'error');
+    }
+  });
+
+  const runForm = document.getElementById('run-create-form');
+  runForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const errorBox = document.getElementById('run-create-error');
+    errorBox.textContent = '';
+    try {
+      const run = await TDF.api(`/api/v1/projects/${projectId}/runs`, {
+        method: 'POST',
+        body: {
+          name: runForm.elements.name.value.trim(),
+          note: runForm.elements.note.value.trim() || null,
+        },
+      });
+      TDF.toast('测试运行已创建', 'success');
+      location.href = `/runs/${run.id}`;
+    } catch (err) {
+      errorBox.textContent = err.message;
+    }
+  });
+
+  const importForm = document.getElementById('import-form');
+  importForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const errorBox = document.getElementById('import-error');
+    errorBox.textContent = '';
+    const fd = new FormData(importForm);
+    if (!fd.get('run_id')) fd.delete('run_id');
+    if (!fd.get('name')) fd.delete('name');
+    const button = importForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = '导入中...';
+    try {
+      const result = await TDF.api(`/api/v1/projects/${projectId}/runs/import`, { method: 'POST', body: fd });
+      TDF.toast(`导入完成：共 ${result.total} 条结果（新增 ${result.imported}，更新 ${result.updated}）`, 'success');
+      location.href = `/runs/${result.run_id}`;
+    } catch (err) {
+      errorBox.textContent = err.message;
+      button.disabled = false;
+      button.innerHTML = '开始导入';
+    }
+  });
+</script>
+{% endblock %}

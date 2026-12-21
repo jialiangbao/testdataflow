@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}测试运行 · {{ project.name }} · TestDataFlow{% endblock %}
+{% block breadcrumbs %}
+<a href="/">项目</a><span class="crumb-sep">/</span>
+<a href="/projects/{{ project.id }}">{{ project.name }}</a><span class="crumb-sep">/</span>
+<span class="crumb-current">测试运行</span>
+{% endblock %}
+{% block topbar_actions %}
+<button class="btn" data-open-dialog="import-dialog">{{ icon('upload') }} 导入 JUnit 结果</button>
+<button class="btn primary" data-open-dialog="run-create-dialog">{{ icon('plus') }} 新建测试运行</button>
+{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>测试运行</h1>
+    <p class="muted">共 {{ total }} 次运行 · 直接导入 JUnit 结果，无需用例映射</p>
+  </div>
+  <form method="get" class="search-box" action="/projects/{{ project.id }}/runs">
+    {{ icon('search') }}
+    <input name="q" value="{{ filter_q }}" placeholder="搜索运行名称">
+  </form>
+</div>
+
+{% if runs %}
+<div class="run-cards">
+  {% for item in runs %}
+  {% set run = item.run %}
+  {% set s = item.stats %}
+  <article class="run-card">
+    <a class="run-card-main" href="/runs/{{ run.id }}">
+      <div class="run-card-head">
+        <div>
+          <h2>{{ run.name }}</h2>
+          <div class="run-row-meta">
+            <span class="badge type">{{ run.run_type }}</span>
+            <span class="badge status-{{ run.status|lower }}">{{ run.status }}</span>
+            <span class="muted small">{{ icon('clock') }} {{ run.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+            {% if run.completed_at %}<span class="muted small">完成于 {{ run.completed_at.strftime('%m-%d %H:%M') }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="run-card-rate">
+          <strong>{{ item.pass_rate }}%</strong>
+          <span>通过率</span>
+        </div>
+      </div>
+      <div class="run-card-stats">
+        <span class="chip total">共 {{ s.total }} 条</span>
+        <span class="chip pass">{{ s.passed }} 通过</span>
+        <span class="chip fail">{{ s.failed }} 失败</span>
+        <span class="chip error">{{ s.error }} 错误</span>
+        <span class="chip skip">{{ s.skipped }} 跳过</span>
+      </div>
+      <div class="progress large"><span style="width: {{ item.pass_rate }}%"></span></div>
+    </a>
+    <div class="run-card-actions">
+      <a class="btn small" href="/runs/{{ run.id }}">查看明细 {{ icon('chevron-right') }}</a>
+      <button type="button" class="icon-btn danger-hover" title="删除运行"
+              data-delete-run data-id="{{ run.id }}" data-name="{{ run.name }}">{{ icon('trash') }}</button>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% if pages > 1 %}
+<div class="pagination">
+  {% if prev_url %}<a class="btn small" href="{{ prev_url }}">{{ icon('chevron-left') }} 上一页</a>{% else %}<span></span>{% endif %}
+  <span class="muted small">第 {{ page }} / {{ pages }} 页</span>
+  {% if next_url %}<a class="btn small" href="{{ next_url }}">下一页 {{ icon('chevron-right') }}</a>{% else %}<span></span>{% endif %}
+</div>
+{% endif %}
+{% else %}
+<div class="empty-state big">
+  <div class="empty-icon">{{ icon('play') }}</div>
+  <h3>还没有测试运行</h3>
+  <p class="muted">导入一份 JUnit 报告，或者先创建一个空运行。</p>
+  <div class="empty-actions">
+    <button class="btn primary" data-open-dialog="import-dialog">{{ icon('upload') }} 导入 JUnit 结果</button>
+    <button class="btn" data-open-dialog="run-create-dialog">{{ icon('plus') }} 新建测试运行</button>
+  </div>
+</div>
+{% endif %}
+
+<dialog id="run-create-dialog" class="dialog">
+  <form id="run-create-form" class="dialog-form">
+    <div class="dialog-header">
+      <h3>新建测试运行</h3>
+      <button type="button" class="icon-btn" data-close-dialog>{{ icon('x') }}</button>
+    </div>
+    <div class="dialog-body form-stack">
+      <label class="field"><span>运行名称 <em>*</em></span>
+        <input name="name" required placeholder="如 {{ project.key }}--0.3.26-Scheduled-20261221">
+      </label>
+      <label class="field"><span>备注</span>
+        <textarea name="note" rows="3" placeholder="可选"></textarea>
+      </label>
+      <div class="form-error" id="run-create-error"></div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn" data-close-dialog>取消</button>
+      <button type="submit" class="btn primary">创建</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="import-dialog" class="dialog">
+  <form id="import-form" class="dialog-form">
+    <div class="dialog-header">
+      <h3>导入 JUnit 结果</h3>
+      <button type="button" class="icon-btn" data-close-dialog>{{ icon('x') }}</button>
+    </div>
+    <div class="dialog-body form-stack">
+      <p class="muted small">上传 JUnit XML 直接写入测试运行，无需登记用例或维护 ID 映射。</p>
+      <label class="field"><span>JUnit XML 文件 <em>*</em></span>
+        <input type="file" name="files" accept=".xml,application/xml,text/xml" multiple required>
+      </label>
+      <label class="field"><span>新运行名称</span>
+        <input name="name" placeholder="留空则追加到下方选择的已有运行">
+      </label>
+      <label class="field"><span>或追加到已有运行</span>
+        <select name="run_id">
+          <option value="">不追加（按上方名称新建/更新）</option>
+          {% for option in run_options %}
+          <option value="{{ option.id }}">#{{ option.id }} · {{ option.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="form-error" id="import-error"></div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn" data-close-dialog>取消</button>
+      <button type="submit" class="btn primary">{{ icon('upload') }} 开始导入</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script>
+  const projectId = {{ project.id }};
+  const runForm = document.getElementById('run-create-form');
+  runForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const errorBox = document.getElementById('run-create-error');
+    errorBox.textContent = '';
+    try {
+      const run = await TDF.api(`/api/v1/projects/${projectId}/runs`, {
+        method: 'POST',
+        body: {
+          name: runForm.elements.name.value.trim(),
+          note: runForm.elements.note.value.trim() || null,
+        },
+      });
+      TDF.toast('测试运行已创建', 'success');
+      location.href = `/runs/${run.id}`;
+    } catch (err) {
+      errorBox.textContent = err.message;
+    }
+  });
+
+  const importForm = document.getElementById('import-form');
+  importForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const errorBox = document.getElementById('import-error');
+    errorBox.textContent = '';
+    const fd = new FormData(importForm);
+    if (!fd.get('run_id')) fd.delete('run_id');
+    if (!fd.get('name')) fd.delete('name');
+    const button = importForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = '导入中...';
+    try {
+      const result = await TDF.api(`/api/v1/projects/${projectId}/runs/import`, { method: 'POST', body: fd });
+      TDF.toast(`导入完成：共 ${result.total} 条结果（新增 ${result.imported}，更新 ${result.updated}）`, 'success');
+      location.href = `/runs/${result.run_id}`;
+    } catch (err) {
+      errorBox.textContent = err.message;
+      button.disabled = false;
+      button.textContent = '开始导入';
+    }
+  });
+
+  document.querySelectorAll('[data-delete-run]').forEach((button) => {
+    button.addEventListener('click', async (event) => {
+      event.preventDefault();
+      const ok = await TDF.confirm(`确定删除测试运行「${button.dataset.name}」及其全部结果吗？`, '删除测试运行');
+      if (!ok) return;
+      try {
+        await TDF.api(`/api/v1/runs/${button.dataset.id}`, { method: 'DELETE' });
+        TDF.toast('测试运行已删除', 'success');
+        location.reload();
+      } catch (err) {
+        TDF.toast(err.message, 'error');
+      }
+    });
+  });
+</script>
+{% endblock %}

@@ -73,7 +73,10 @@ class ProjectOut(BaseModel):
     description: str | None = None
     created_at: datetime
     case_count: int = 0
+    automated_case_count: int = 0
     run_count: int = 0
+    latest_run_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class FolderOut(BaseModel):

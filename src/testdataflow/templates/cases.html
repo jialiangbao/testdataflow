@@ -1,0 +1,433 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}用例库 · {{ project.name }} · TestDataFlow{% endblock %}
+{% block breadcrumbs %}
+<a href="/">项目</a><span class="crumb-sep">/</span>
+<a href="/projects/{{ project.id }}">{{ project.name }}</a><span class="crumb-sep">/</span>
+<span class="crumb-current">用例库</span>
+{% endblock %}
+
+{% macro render_tree(nodes, depth=0) %}
+  {% for node in nodes %}
+  <a class="tree-item {% if active_folder == node.path %}active{% endif %}" style="--depth: {{ depth }}" href="/projects/{{ project.id }}/cases?folder={{ node.path|urlencode }}">
+    {{ icon('folder') }}
+    <span class="tree-name">{{ node.name }}</span>
+    <span class="tree-count">{{ node.total_count }}</span>
+  </a>
+  {% if node.children %}{{ render_tree(node.children, depth + 1) }}{% endif %}
+  {% endfor %}
+{% endmacro %}
+
+{% block content %}
+<div class="repo-layout">
+  <aside class="tree-pane">
+    <div class="pane-title">{{ icon('folder') }} 目录</div>
+    <nav class="tree-nav">
+      <a class="tree-item {% if not active_folder %}active{% endif %}" style="--depth: 0" href="/projects/{{ project.id }}/cases">
+        {{ icon('list') }}<span class="tree-name">全部用例</span><span class="tree-count">{{ total_all }}</span>
+      </a>
+      {{ render_tree(folder_tree) }}
+      <a class="tree-item {% if active_folder == '__none__' %}active{% endif %}" style="--depth: 0" href="/projects/{{ project.id }}/cases?folder=__none__">
+        {{ icon('file') }}<span class="tree-name">未分类</span><span class="tree-count">{{ unfiled_count }}</span>
+      </a>
+    </nav>
+  </aside>
+
+  <section class="list-pane">
+    <div class="list-head">
+      <div>
+        <h1>{{ active_folder_label or '用例库' }}</h1>
+        <p class="muted small">共 {{ total }} 条用例{% if active_folder_label %} · 当前目录：{{ active_folder_label }}{% endif %}</p>
+      </div>
+      <button type="button" class="btn primary" id="new-case-btn">{{ icon('plus') }} 新建用例</button>
+    </div>
+
+    <form class="filters-bar" method="get" action="/projects/{{ project.id }}/cases">
+      {% if active_folder %}<input type="hidden" name="folder" value="{{ active_folder }}">{% endif %}
+      <div class="search-box grow">
+        {{ icon('search') }}
+        <input name="q" value="{{ filter_q }}" placeholder="搜索用例名称、标识或类名">
+      </div>
+      <select name="tag" onchange="this.form.submit()">
+        <option value="">全部标签</option>
+        {% for item in all_tags %}
+        <option value="{{ item }}" {% if filter_tag == item %}selected{% endif %}>{{ item }}</option>
+        {% endfor %}
+      </select>
+      <select name="automated" onchange="this.form.submit()">
+        <option value="">全部类型</option>
+        <option value="true" {% if filter_automated == 'true' %}selected{% endif %}>自动化</option>
+        <option value="false" {% if filter_automated == 'false' %}selected{% endif %}>手工</option>
+      </select>
+      <button type="submit" class="btn">筛选</button>
+      {% if filter_q or filter_tag or filter_automated %}
+      <a class="btn ghost" href="/projects/{{ project.id }}/cases{% if active_folder %}?folder={{ active_folder|urlencode }}{% endif %}">清空</a>
+      {% endif %}
+    </form>
+
+    <div class="case-list">
+      {% for case in cases %}
+      <a class="case-row {% if initial_case_id == case.id %}active{% endif %}" href="/projects/{{ project.id }}/cases?case={{ case.id }}" data-case-id="{{ case.id }}">
+        <div class="case-row-main">
+          <div class="case-row-title">{{ case.name }}</div>
+          <div class="case-row-sub"><span class="id-chip">#{{ case.id }}</span><span class="mono">{{ case.identifier }}</span></div>
+        </div>
+        <div class="case-row-meta">
+          {% if case.automated %}<span class="badge auto">自动化</span>{% endif %}
+          {% if case.priority %}<span class="badge priority-{{ case.priority }}">{{ {'high': '高优先级', 'medium': '中优先级', 'low': '低优先级'}.get(case.priority, case.priority) }}</span>{% endif %}
+          {% if case.folder_path %}<span class="folder-chip">{{ icon('folder') }} {{ case.folder_path }}</span>{% endif %}
+          {% for tag in case.tags %}<span class="tag">{{ tag }}</span>{% endfor %}
+          <span class="muted small">{{ case.updated_at.strftime('%m-%d %H:%M') }}</span>
+        </div>
+      </a>
+      {% else %}
+      <div class="empty-state">
+        {{ icon('file') }}
+        <h3>没有找到用例</h3>
+        <p class="muted">调整筛选条件，或者创建一条新用例。</p>
+        <button type="button" class="btn primary" id="empty-new-case-btn">{{ icon('plus') }} 新建用例</button>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if pages > 1 %}
+    <div class="pagination">
+      {% if prev_url %}<a class="btn small" href="{{ prev_url }}">{{ icon('chevron-left') }} 上一页</a>{% else %}<span></span>{% endif %}
+      <span class="muted small">第 {{ page }} / {{ pages }} 页</span>
+      {% if next_url %}<a class="btn small" href="{{ next_url }}">下一页 {{ icon('chevron-right') }}</a>{% else %}<span></span>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  <aside class="detail-pane" id="detail-pane">
+    <div class="detail-placeholder" id="detail-placeholder">
+      <div class="placeholder-icon">{{ icon('file') }}</div>
+      <h3>用例详情</h3>
+      <p class="muted">从左侧选择一条用例查看或编辑，也可以新建用例。</p>
+      <button type="button" class="btn primary" id="placeholder-new-btn">{{ icon('plus') }} 新建用例</button>
+    </div>
+
+    <div class="detail-editor" id="detail-editor" hidden>
+      <div class="detail-top">
+        <div class="detail-top-info">
+          <div class="detail-kicker" id="case-kicker">用例详情</div>
+          <h2 id="case-title">用例详情</h2>
+        </div>
+        <div class="detail-top-actions">
+          <button type="button" class="btn danger-ghost" id="case-delete-btn">{{ icon('trash') }} 删除</button>
+          <button type="button" class="btn primary" id="case-save-btn">{{ icon('save') }} 保存</button>
+          <button type="button" class="icon-btn" id="case-close-btn" title="关闭">{{ icon('x') }}</button>
+        </div>
+      </div>
+
+      <form id="case-form" class="case-form" onsubmit="return false;">
+        <section class="form-section">
+          <div class="section-title">基本信息</div>
+          <div class="form-grid two">
+            <label class="field span-2"><span>用例名称 <em>*</em></span>
+              <input id="case-name" placeholder="用例标题" required>
+            </label>
+            <label class="field"><span>标识（identifier）</span>
+              <input id="case-identifier" placeholder="默认 类名::名称">
+            </label>
+            <label class="field"><span>类名</span>
+              <input id="case-class" placeholder="如 EventsTest">
+            </label>
+            <label class="field"><span>模块</span>
+              <input id="case-module" placeholder="可选">
+            </label>
+            <label class="field"><span>目录</span>
+              <input id="case-folder" list="folder-options" placeholder="如 Operations/Events">
+            </label>
+            <label class="field"><span>优先级</span>
+              <select id="case-priority">
+                <option value="">未设置</option>
+                <option value="high">高</option>
+                <option value="medium">中</option>
+                <option value="low">低</option>
+              </select>
+            </label>
+            <label class="field"><span>来源</span>
+              <select id="case-source">
+                <option value="manual">manual</option>
+                <option value="automated">automated</option>
+                <option value="junit">junit</option>
+                <option value="api">api</option>
+              </select>
+            </label>
+            <label class="field span-2"><span>标签</span>
+              <input id="case-tags" placeholder="多个标签用逗号分隔，如 autotest,smoke">
+            </label>
+            <label class="switch-row span-2">
+              <input type="checkbox" id="case-automated">
+              <span class="switch"></span>
+              <span>标记为自动化用例</span>
+            </label>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-title">描述与前置条件</div>
+          <div class="form-stack">
+            <label class="field"><span>描述</span><textarea id="case-description" rows="3" placeholder="用例说明"></textarea></label>
+            <label class="field"><span>前置条件</span><textarea id="case-preconditions" rows="2" placeholder="执行前需要满足的条件"></textarea></label>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-head">
+            <div class="section-title">步骤与预期结果</div>
+            <button type="button" class="btn small" id="add-step-btn">{{ icon('plus') }} 添加步骤</button>
+          </div>
+          <div id="steps-list" class="steps-list"></div>
+          <div id="steps-empty" class="steps-empty muted">还没有步骤，点击「添加步骤」创建。</div>
+        </section>
+      </form>
+    </div>
+  </aside>
+</div>
+<datalist id="folder-options">
+  {% for path in folder_paths %}<option value="{{ path }}"></option>{% endfor %}
+</datalist>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const projectId = {{ project.id }};
+  const initialCaseId = {{ initial_case_id|tojson }};
+  const baseParams = {{ base_params|tojson }};
+  const el = (id) => document.getElementById(id);
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+  const iconSvg = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+
+  let currentCase = null;
+  let steps = [];
+  let saving = false;
+
+  function renderSteps() {
+    const list = el('steps-list');
+    el('steps-empty').hidden = steps.length > 0;
+    if (!steps.length) { list.innerHTML = ''; return; }
+    list.innerHTML = steps.map((step, index) => `
+      <div class="step-row" data-index="${index}">
+        <div class="step-number">${index + 1}</div>
+        <div class="step-fields">
+          <label class="field"><span>操作步骤</span>
+            <textarea rows="2" data-step-field="action" placeholder="描述操作">${esc(step.action)}</textarea>
+          </label>
+          <label class="field"><span>预期结果</span>
+            <textarea rows="2" data-step-field="expected" placeholder="描述预期结果">${esc(step.expected || '')}</textarea>
+          </label>
+        </div>
+        <div class="step-tools">
+          <button type="button" class="icon-btn" data-step-move="up" title="上移" ${index === 0 ? 'disabled' : ''}>${iconSvg('arrow-up')}</button>
+          <button type="button" class="icon-btn" data-step-move="down" title="下移" ${index === steps.length - 1 ? 'disabled' : ''}>${iconSvg('arrow-down')}</button>
+          <button type="button" class="icon-btn danger-hover" data-step-remove title="删除步骤">${iconSvg('trash')}</button>
+        </div>
+      </div>`).join('');
+  }
+
+  el('steps-list').addEventListener('input', (event) => {
+    const field = event.target.dataset.stepField;
+    if (!field) return;
+    const row = event.target.closest('.step-row');
+    const index = Number(row.dataset.index);
+    steps[index][field] = event.target.value;
+  });
+
+  el('steps-list').addEventListener('click', (event) => {
+    const row = event.target.closest('.step-row');
+    if (!row) return;
+    const index = Number(row.dataset.index);
+    const moveButton = event.target.closest('[data-step-move]');
+    if (moveButton) {
+      const delta = moveButton.dataset.stepMove === 'up' ? -1 : 1;
+      const target = index + delta;
+      if (target < 0 || target >= steps.length) return;
+      [steps[index], steps[target]] = [steps[target], steps[index]];
+      renderSteps();
+      return;
+    }
+    if (event.target.closest('[data-step-remove]')) {
+      steps.splice(index, 1);
+      renderSteps();
+    }
+  });
+
+  el('add-step-btn').addEventListener('click', () => {
+    steps.push({ action: '', expected: '' });
+    renderSteps();
+    const rows = el('steps-list').querySelectorAll('.step-row');
+    const last = rows[rows.length - 1];
+    if (last) last.querySelector('textarea').focus();
+  });
+
+  function showPlaceholder() {
+    currentCase = null;
+    el('detail-placeholder').hidden = false;
+    el('detail-editor').hidden = true;
+    document.querySelectorAll('.case-row.active').forEach((row) => row.classList.remove('active'));
+  }
+
+  function fillSource(value) {
+    const select = el('case-source');
+    const source = value || 'manual';
+    if (![...select.options].some((option) => option.value === source)) {
+      const option = document.createElement('option');
+      option.value = source;
+      option.textContent = source;
+      select.appendChild(option);
+    }
+    select.value = source;
+  }
+
+  function syncUrl(caseId, isNew) {
+    const params = new URLSearchParams(location.search);
+    params.delete('case');
+    params.delete('new');
+    if (caseId) params.set('case', caseId);
+    if (isNew) params.set('new', '1');
+    const query = params.toString();
+    history.replaceState(null, '', `${location.pathname}${query ? '?' + query : ''}`);
+  }
+
+  async function openCase(caseId, updateUrl = true) {
+    try {
+      const data = await TDF.api(`/api/v1/cases/${caseId}`);
+      currentCase = data;
+      el('detail-placeholder').hidden = true;
+      el('detail-editor').hidden = false;
+      el('case-kicker').textContent = `用例 #${data.id}`;
+      el('case-title').textContent = data.name;
+      el('case-name').value = data.name || '';
+      el('case-identifier').value = data.identifier || '';
+      el('case-class').value = data.class_name || '';
+      el('case-module').value = data.module || '';
+      el('case-folder').value = data.folder_path || '';
+      el('case-priority').value = data.priority || '';
+      fillSource(data.source);
+      el('case-automated').checked = !!data.automated;
+      el('case-tags').value = (data.tags || []).join(', ');
+      el('case-description').value = data.description || '';
+      el('case-preconditions').value = data.preconditions || '';
+      steps = (data.steps || []).map((step) => ({ action: step.action || '', expected: step.expected || '' }));
+      renderSteps();
+      document.querySelectorAll('.case-row').forEach((row) => {
+        row.classList.toggle('active', Number(row.dataset.caseId) === data.id);
+      });
+      el('detail-pane').scrollTop = 0;
+      if (updateUrl) syncUrl(data.id, false);
+    } catch (err) {
+      TDF.toast(err.message, 'error');
+    }
+  }
+
+  function openNewCase(updateUrl = true) {
+    currentCase = null;
+    el('detail-placeholder').hidden = true;
+    el('detail-editor').hidden = false;
+    el('case-kicker').textContent = '新建用例';
+    el('case-title').textContent = '新建用例';
+    ['case-name', 'case-identifier', 'case-class', 'case-module', 'case-folder',
+     'case-tags', 'case-description', 'case-preconditions'].forEach((id) => { el(id).value = ''; });
+    el('case-priority').value = '';
+    fillSource('manual');
+    el('case-automated').checked = false;
+    if (baseParams.folder && baseParams.folder !== '__none__') {
+      el('case-folder').value = baseParams.folder;
+    }
+    steps = [{ action: '', expected: '' }];
+    renderSteps();
+    document.querySelectorAll('.case-row.active').forEach((row) => row.classList.remove('active'));
+    el('case-name').focus();
+    if (updateUrl) syncUrl(null, true);
+  }
+
+  document.querySelectorAll('.case-row').forEach((row) => {
+    row.addEventListener('click', (event) => {
+      event.preventDefault();
+      openCase(Number(row.dataset.caseId));
+    });
+  });
+  ['new-case-btn', 'placeholder-new-btn', 'empty-new-case-btn'].forEach((id) => {
+    const button = el(id);
+    if (button) button.addEventListener('click', () => openNewCase());
+  });
+  el('case-close-btn').addEventListener('click', () => {
+    syncUrl(null, false);
+    showPlaceholder();
+  });
+
+  el('case-save-btn').addEventListener('click', async () => {
+    if (saving) return;
+    const name = el('case-name').value.trim();
+    if (!name) {
+      TDF.toast('请填写用例名称', 'error');
+      el('case-name').focus();
+      return;
+    }
+    const body = {
+      name,
+      identifier: el('case-identifier').value.trim() || null,
+      class_name: el('case-class').value.trim() || null,
+      module: el('case-module').value.trim() || null,
+      folder: el('case-folder').value.trim() || null,
+      priority: el('case-priority').value || null,
+      source: el('case-source').value || null,
+      automated: el('case-automated').checked,
+      tags: el('case-tags').value.split(',').map((item) => item.trim()).filter(Boolean),
+      description: el('case-description').value.trim() || null,
+      preconditions: el('case-preconditions').value.trim() || null,
+      steps: steps.map((step, index) => ({
+        order: index + 1,
+        action: step.action || '',
+        expected: (step.expected || '').trim() || null,
+      })),
+    };
+    saving = true;
+    el('case-save-btn').disabled = true;
+    try {
+      const saved = currentCase
+        ? await TDF.api(`/api/v1/cases/${currentCase.id}`, { method: 'PATCH', body })
+        : await TDF.api(`/api/v1/projects/${projectId}/cases`, { method: 'POST', body });
+      TDF.toast('用例已保存', 'success');
+      const params = new URLSearchParams(location.search);
+      params.delete('new');
+      params.set('case', saved.id);
+      location.href = `${location.pathname}?${params.toString()}`;
+    } catch (err) {
+      TDF.toast(err.message, 'error');
+      saving = false;
+      el('case-save-btn').disabled = false;
+    }
+  });
+
+  el('case-delete-btn').addEventListener('click', async () => {
+    if (!currentCase) {
+      showPlaceholder();
+      syncUrl(null, false);
+      return;
+    }
+    const ok = await TDF.confirm(`确定删除用例「${currentCase.name}」吗？该操作无法恢复。`, '删除用例');
+    if (!ok) return;
+    try {
+      await TDF.api(`/api/v1/cases/${currentCase.id}`, { method: 'DELETE' });
+      TDF.toast('用例已删除', 'success');
+      const params = new URLSearchParams(location.search);
+      params.delete('case');
+      params.delete('new');
+      location.href = `${location.pathname}${params.toString() ? '?' + params.toString() : ''}`;
+    } catch (err) {
+      TDF.toast(err.message, 'error');
+    }
+  });
+
+  if (new URLSearchParams(location.search).get('new') === '1') {
+    openNewCase(false);
+  } else if (initialCaseId) {
+    openCase(initialCaseId, false);
+  }
+</script>
+{% endblock %}

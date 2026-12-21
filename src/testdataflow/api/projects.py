@@ -19,8 +19,19 @@ def _project_out(db: Session, project: Project) -> ProjectOut:
     case_count = db.scalar(
         select(func.count(Case.id)).where(Case.project_id == project.id)
     )
+    automated_case_count = db.scalar(
+        select(func.count(Case.id)).where(
+            Case.project_id == project.id, Case.automated.is_(True)
+        )
+    )
     run_count = db.scalar(
         select(func.count(TestRun.id)).where(TestRun.project_id == project.id)
+    )
+    latest_run_at = db.scalar(
+        select(func.max(TestRun.created_at)).where(TestRun.project_id == project.id)
+    )
+    updated_at = db.scalar(
+        select(func.max(Case.updated_at)).where(Case.project_id == project.id)
     )
     return ProjectOut(
         id=project.id,
@@ -29,7 +40,10 @@ def _project_out(db: Session, project: Project) -> ProjectOut:
         description=project.description,
         created_at=project.created_at,
         case_count=case_count or 0,
+        automated_case_count=automated_case_count or 0,
         run_count=run_count or 0,
+        latest_run_at=latest_run_at,
+        updated_at=updated_at,
     )
 
 

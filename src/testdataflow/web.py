@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import or_, select
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from .api import projects as projects_api
@@ -26,6 +27,48 @@ def _current_user(request: Request, db: Session):
     return context.user if context else None
 
 
+def _project_or_404(db: Session, project_id: int) -> Project:
+    project = db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return project
+
+
+def _build_folder_tree(folders: list[Folder], direct_counts: dict[int, int]) -> list[dict]:
+    nodes: dict[int, dict] = {
+        folder.id: {
+            "id": folder.id,
+            "name": folder.name,
+            "path": folder.path,
+            "parent_id": folder.parent_id,
+            "children": [],
+            "direct_count": direct_counts.get(folder.id, 0),
+            "total_count": direct_counts.get(folder.id, 0),
+        }
+        for folder in folders
+    }
+    roots: list[dict] = []
+    for folder in folders:
+        node = nodes[folder.id]
+        parent = nodes.get(folder.parent_id)
+        if parent is not None:
+            parent["children"].append(node)
+        else:
+            roots.append(node)
+
+    def finalize(node: dict) -> int:
+        node["children"].sort(key=lambda item: item["name"].lower())
+        node["total_count"] = node["direct_count"] + sum(
+            finalize(child) for child in node["children"]
+        )
+        return node["total_count"]
+
+    for root in roots:
+        finalize(root)
+    roots.sort(key=lambda item: item["name"].lower())
+    return roots
+
+
 @router.get("/login", response_class=HTMLResponse)
 def login_page(request: Request, db: Session = Depends(get_db)):
     if _current_user(request, db) is not None:
@@ -34,46 +77,308 @@ def login_page(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/", response_class=HTMLResponse)
-def index_page(request: Request, db: Session = Depends(get_db)):
+def projects_page(request: Request, db: Session = Depends(get_db)):
     user = _current_user(request, db)
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    projects = db.scalars(select(Project).order_by(Project.id)).all()
+    projects = db.scalars(select(Project).order_by(Project.id.desc())).all()
+    items = []
+    for project in projects:
+        latest_run = db.scalar(
+            select(TestRun).where(TestRun.project_id == project.id).order_by(TestRun.id.desc())
+        )
+        items.append(
+            {
+                "project": projects_api._project_out(db, project),
+                "latest_run": _run_out(db, latest_run) if latest_run else None,
+            }
+        )
     return templates.TemplateResponse(
         request,
-        "index.html",
-        {"user": user, "projects": [projects_api._project_out(db, p) for p in projects]},
+        "projects.html",
+        {"user": user, "projects": items, "nav_section": "projects"},
     )
 
 
 @router.get("/projects/{project_id}", response_class=HTMLResponse)
-def project_page(project_id: int, request: Request, db: Session = Depends(get_db)):
+def project_overview_page(project_id: int, request: Request, db: Session = Depends(get_db)):
     user = _current_user(request, db)
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    project = db.get(Project, project_id)
-    if project is None:
-        raise HTTPException(status_code=404, detail="Project not found")
-    folders = {
-        folder.id: folder.path
-        for folder in db.scalars(select(Folder).where(Folder.project_id == project_id))
-    }
-    case_rows = db.scalars(
-        select(Case).where(Case.project_id == project_id).order_by(Case.id).limit(300)
-    ).all()
+    project = _project_or_404(db, project_id)
+    project_out = projects_api._project_out(db, project)
+    folders = db.scalars(select(Folder).where(Folder.project_id == project_id)).all()
+    folder_paths = {folder.id: folder.path for folder in folders}
+
     run_rows = db.scalars(
-        select(TestRun).where(TestRun.project_id == project_id).order_by(TestRun.id.desc()).limit(100)
+        select(TestRun)
+        .where(TestRun.project_id == project_id)
+        .order_by(TestRun.id.desc())
+        .limit(5)
     ).all()
+    recent_runs = [
+        {"run": _run_out(db, run), "summary": summarize_run(db, run.id)} for run in run_rows
+    ]
+
+    case_rows = db.scalars(
+        select(Case)
+        .where(Case.project_id == project_id)
+        .order_by(Case.updated_at.desc(), Case.id.desc())
+        .limit(6)
+    ).all()
+    recent_cases = [serialize_case(case, folder_paths.get(case.folder_id)) for case in case_rows]
+
+    all_cases = db.scalars(select(Case).where(Case.project_id == project_id)).all()
+    tags = sorted({tag for case in all_cases for tag in (case.tags or [])})
+    latest_summary = recent_runs[0]["summary"] if recent_runs else None
+    run_options = [
+        {"id": run_id, "name": run_name}
+        for run_id, run_name in db.execute(
+            select(TestRun.id, TestRun.name)
+            .where(TestRun.project_id == project_id)
+            .order_by(TestRun.id.desc())
+            .limit(100)
+        )
+    ]
+
     return templates.TemplateResponse(
         request,
-        "project.html",
+        "project_overview.html",
         {
             "user": user,
+            "active_project": project,
+            "nav_section": "overview",
+            "project": project_out,
+            "recent_runs": recent_runs,
+            "recent_cases": recent_cases,
+            "folder_count": len(folders),
+            "tag_count": len(tags),
+            "tags": tags[:12],
+            "latest_summary": latest_summary,
+            "run_options": run_options,
+        },
+    )
+
+
+@router.get("/projects/{project_id}/cases", response_class=HTMLResponse)
+def cases_page(
+    project_id: int,
+    request: Request,
+    q: str | None = Query(default=None, max_length=256),
+    tag: str | None = Query(default=None, max_length=128),
+    automated: bool | None = Query(default=None),
+    folder: str | None = Query(default=None, max_length=1024),
+    page: int = Query(default=1, ge=1),
+    case: int | None = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    user = _current_user(request, db)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    project = _project_or_404(db, project_id)
+
+    folders = db.scalars(
+        select(Folder).where(Folder.project_id == project_id).order_by(Folder.path)
+    ).all()
+    folder_paths = {folder.id: folder.path for folder in folders}
+    all_cases = db.scalars(select(Case).where(Case.project_id == project_id)).all()
+    direct_counts: dict[int, int] = {}
+    for case_row in all_cases:
+        if case_row.folder_id is not None:
+            direct_counts[case_row.folder_id] = direct_counts.get(case_row.folder_id, 0) + 1
+    folder_tree = _build_folder_tree(folders, direct_counts)
+    all_tags = sorted({item for case_row in all_cases for item in (case_row.tags or [])})
+    unfiled_count = sum(1 for case_row in all_cases if case_row.folder_id is None)
+
+    conditions = [Case.project_id == project_id]
+    active_folder_label = None
+    if folder == "__none__":
+        conditions.append(Case.folder_id.is_(None))
+        active_folder_label = "未分类"
+    elif folder:
+        target_path = folder.strip("/")
+        match = next((item for item in folders if item.path == target_path), None)
+        if match is not None:
+            prefix = match.path + "/"
+            folder_ids = [
+                item.id
+                for item in folders
+                if item.path == match.path or item.path.startswith(prefix)
+            ]
+            conditions.append(Case.folder_id.in_(folder_ids))
+            active_folder_label = match.path
+        else:
+            conditions.append(Case.id == -1)
+            active_folder_label = folder
+    if q and q.strip():
+        pattern = f"%{q.strip()}%"
+        conditions.append(
+            or_(
+                Case.name.ilike(pattern),
+                Case.identifier.ilike(pattern),
+                Case.class_name.ilike(pattern),
+            )
+        )
+    if tag:
+        conditions.append(cast(Case.tags, String).like(f'%"{tag.strip()}"%'))
+    if automated is not None:
+        conditions.append(Case.automated.is_(automated))
+
+    total = db.scalar(select(func.count(Case.id)).where(*conditions)) or 0
+    page_size = 30
+    pages = max(1, (total + page_size - 1) // page_size)
+    page = min(page, pages)
+    rows = db.scalars(
+        select(Case)
+        .where(*conditions)
+        .order_by(Case.updated_at.desc(), Case.id.desc())
+        .limit(page_size)
+        .offset((page - 1) * page_size)
+    ).all()
+    case_items = [serialize_case(row, folder_paths.get(row.folder_id)) for row in rows]
+
+    base_params = {
+        key: value
+        for key, value in {
+            "folder": folder,
+            "q": q,
+            "tag": tag,
+            "automated": (
+                None
+                if automated is None
+                else ("true" if automated else "false")
+            ),
+        }.items()
+        if value
+    }
+
+    def page_url(target_page: int) -> str:
+        params = dict(base_params)
+        params["page"] = target_page
+        return f"/projects/{project_id}/cases?{urlencode(params)}"
+
+    return templates.TemplateResponse(
+        request,
+        "cases.html",
+        {
+            "user": user,
+            "active_project": project,
+            "nav_section": "cases",
             "project": project,
-            "folders": sorted(folders.values()),
-            "cases": [serialize_case(c, folders.get(c.folder_id)) for c in case_rows],
-            "case_total": db.query(Case).filter(Case.project_id == project_id).count(),
-            "runs": [_run_out(db, run) for run in run_rows],
+            "folder_tree": folder_tree,
+            "folder_paths": [item.path for item in folders],
+            "cases": case_items,
+            "total": total,
+            "total_all": len(all_cases),
+            "unfiled_count": unfiled_count,
+            "page": page,
+            "pages": pages,
+            "active_folder": folder or "",
+            "active_folder_label": active_folder_label,
+            "filter_q": q or "",
+            "filter_tag": tag or "",
+            "filter_automated": (
+                "" if automated is None else ("true" if automated else "false")
+            ),
+            "all_tags": all_tags,
+            "base_params": base_params,
+            "prev_url": page_url(page - 1) if page > 1 else None,
+            "next_url": page_url(page + 1) if page < pages else None,
+            "initial_case_id": case,
+        },
+    )
+
+
+@router.get("/projects/{project_id}/runs", response_class=HTMLResponse)
+def runs_page(
+    project_id: int,
+    request: Request,
+    q: str | None = Query(default=None, max_length=256),
+    page: int = Query(default=1, ge=1),
+    db: Session = Depends(get_db),
+):
+    user = _current_user(request, db)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    project = _project_or_404(db, project_id)
+    conditions = [TestRun.project_id == project_id]
+    if q and q.strip():
+        conditions.append(TestRun.name.ilike(f"%{q.strip()}%"))
+    total = db.scalar(select(func.count(TestRun.id)).where(*conditions)) or 0
+    page_size = 20
+    pages = max(1, (total + page_size - 1) // page_size)
+    page = min(page, pages)
+    rows = db.scalars(
+        select(TestRun)
+        .where(*conditions)
+        .order_by(TestRun.id.desc())
+        .limit(page_size)
+        .offset((page - 1) * page_size)
+    ).all()
+
+    run_ids = [run.id for run in rows]
+    stats: dict[int, dict[str, int]] = {
+        run_id: {"passed": 0, "failed": 0, "error": 0, "skipped": 0, "total": 0}
+        for run_id in run_ids
+    }
+    if run_ids:
+        for run_id, status, count in db.execute(
+            select(TestResult.run_id, TestResult.status, func.count(TestResult.id))
+            .where(TestResult.run_id.in_(run_ids))
+            .group_by(TestResult.run_id, TestResult.status)
+        ):
+            bucket = stats.setdefault(
+                run_id, {"passed": 0, "failed": 0, "error": 0, "skipped": 0, "total": 0}
+            )
+            bucket[status] = int(count)
+            bucket["total"] += int(count)
+
+    items = []
+    for run in rows:
+        bucket = stats[run.id]
+        run_total = bucket["total"]
+        passed = bucket["passed"]
+        items.append(
+            {
+                "run": _run_out(db, run),
+                "stats": bucket,
+                "pass_rate": round(passed / run_total * 100, 1) if run_total else 0.0,
+            }
+        )
+
+    run_options = [
+        {"id": run_id, "name": run_name}
+        for run_id, run_name in db.execute(
+            select(TestRun.id, TestRun.name)
+            .where(TestRun.project_id == project_id)
+            .order_by(TestRun.id.desc())
+            .limit(100)
+        )
+    ]
+
+    def page_url(target_page: int) -> str:
+        params: dict[str, object] = {}
+        if q and q.strip():
+            params["q"] = q
+        params["page"] = target_page
+        return f"/projects/{project_id}/runs?{urlencode(params)}"
+
+    return templates.TemplateResponse(
+        request,
+        "runs.html",
+        {
+            "user": user,
+            "active_project": project,
+            "nav_section": "runs",
+            "project": project,
+            "runs": items,
+            "total": total,
+            "page": page,
+            "pages": pages,
+            "filter_q": q or "",
+            "prev_url": page_url(page - 1) if page > 1 else None,
+            "next_url": page_url(page + 1) if page < pages else None,
+            "run_options": run_options,
         },
     )
 
@@ -82,8 +387,9 @@ def project_page(project_id: int, request: Request, db: Session = Depends(get_db
 def run_page(
     run_id: int,
     request: Request,
-    status: str | None = Query(default=None),
-    q: str | None = Query(default=None),
+    status: str | None = Query(default=None, max_length=32),
+    q: str | None = Query(default=None, max_length=256),
+    page: int = Query(default=1, ge=1),
     db: Session = Depends(get_db),
 ):
     user = _current_user(request, db)
@@ -92,11 +398,13 @@ def run_page(
     run = db.get(TestRun, run_id)
     if run is None:
         raise HTTPException(status_code=404, detail="Test run not found")
-    project = db.get(Project, run.project_id)
+    project = _project_or_404(db, run.project_id)
+    summary = summarize_run(db, run_id)
+
     conditions = [TestResult.run_id == run_id]
     if status:
         conditions.append(TestResult.status == status)
-    if q:
+    if q and q.strip():
         pattern = f"%{q.strip()}%"
         conditions.append(
             or_(
@@ -105,20 +413,66 @@ def run_page(
                 TestResult.node_id.ilike(pattern),
             )
         )
+    total = db.scalar(select(func.count(TestResult.id)).where(*conditions)) or 0
+    page_size = 100
+    pages = max(1, (total + page_size - 1) // page_size)
+    page = min(page, pages)
     results = db.scalars(
-        select(TestResult).where(*conditions).order_by(TestResult.id).limit(500)
+        select(TestResult)
+        .where(*conditions)
+        .order_by(TestResult.id)
+        .limit(page_size)
+        .offset((page - 1) * page_size)
     ).all()
+
+    def page_url(target_page: int, target_status: str | None = None, target_q: str | None = None) -> str:
+        params: dict[str, object] = {}
+        effective_status = status if target_status is None else target_status
+        effective_q = q if target_q is None else target_q
+        if effective_status:
+            params["status"] = effective_status
+        if effective_q and effective_q.strip():
+            params["q"] = effective_q
+        params["page"] = target_page
+        return f"/runs/{run_id}?{urlencode(params)}"
+
+    status_urls = {
+        "all": page_url(1, target_status="") if not q else f"/runs/{run_id}",
+        "passed": f"/runs/{run_id}?status=passed",
+        "failed": f"/runs/{run_id}?status=failed",
+        "error": f"/runs/{run_id}?status=error",
+        "skipped": f"/runs/{run_id}?status=skipped",
+    }
+    status_counts = {
+        "all": summary.total,
+        "passed": summary.passed,
+        "failed": summary.failed,
+        "error": summary.error,
+        "skipped": summary.skipped,
+    }
+    by_class = sorted(summary.by_class, key=lambda item: (-item.total, item.class_name))
+
     return templates.TemplateResponse(
         request,
-        "run.html",
+        "run_detail.html",
         {
             "user": user,
-            "run": run,
+            "active_project": project,
+            "nav_section": "runs",
             "project": project,
-            "summary": summarize_run(db, run_id),
+            "run": _run_out(db, run),
+            "summary": summary,
+            "by_class": by_class,
             "results": results,
+            "total": total,
+            "page": page,
+            "pages": pages,
             "filter_status": status or "",
             "filter_q": q or "",
+            "status_urls": status_urls,
+            "status_counts": status_counts,
+            "prev_url": page_url(page - 1) if page > 1 else None,
+            "next_url": page_url(page + 1) if page < pages else None,
         },
     )
 
@@ -133,5 +487,7 @@ def tokens_page(request: Request, db: Session = Depends(get_db)):
         query = query.where(ApiToken.user_id == user.id)
     tokens = db.scalars(query.order_by(ApiToken.id.desc())).all()
     return templates.TemplateResponse(
-        request, "tokens.html", {"user": user, "tokens": tokens}
+        request,
+        "tokens.html",
+        {"user": user, "nav_section": "tokens", "tokens": tokens},
     )

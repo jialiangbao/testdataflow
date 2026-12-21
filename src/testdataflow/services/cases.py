@@ -74,6 +74,9 @@ def apply_case_update(
     project_id: int | None = None,
 ) -> None:
     data = payload.model_dump(exclude_unset=True)
+    for field in ("identifier", "name", "automated", "steps", "tags"):
+        if field in data and data[field] is None:
+            data.pop(field)
     if "steps" in data and data["steps"] is not None:
         data["steps"] = [
             step.model_dump() if isinstance(step, StepIn) else step

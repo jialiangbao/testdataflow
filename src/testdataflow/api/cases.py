@@ -242,16 +242,24 @@ def update_case(
     _context: AuthContext = Depends(require_scope("write")),
 ) -> CaseOut:
     case = _get_case(db, case_id)
-    if payload.identifier is not None and payload.identifier.strip() != case.identifier:
-        conflict = db.scalar(
-            select(Case.id).where(
-                Case.project_id == case.project_id,
-                Case.identifier == payload.identifier.strip(),
-                Case.id != case.id,
-            )
-        )
-        if conflict is not None:
-            raise HTTPException(status_code=409, detail="A case with this identifier already exists")
+    if payload.identifier is not None:
+        identifier = payload.identifier.strip()
+        if not identifier:
+            payload.identifier = None
+        else:
+            payload.identifier = identifier
+            if identifier != case.identifier:
+                conflict = db.scalar(
+                    select(Case.id).where(
+                        Case.project_id == case.project_id,
+                        Case.identifier == identifier,
+                        Case.id != case.id,
+                    )
+                )
+                if conflict is not None:
+                    raise HTTPException(
+                        status_code=409, detail="A case with this identifier already exists"
+                    )
     apply_case_update(db, case, payload)
     db.commit()
     db.refresh(case)
