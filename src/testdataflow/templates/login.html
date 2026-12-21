@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}登录 - TestDataFlow{% endblock %}
+{% block content %}
+<div class="auth-card">
+  <div class="logo">TestDataFlow</div>
+  <p class="muted">轻量级测试数据处理中心</p>
+  <form id="login-form">
+    <label>用户名
+      <input name="username" autocomplete="username" required autofocus>
+    </label>
+    <label>密码
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit" class="btn primary">登录</button>
+    <div id="error" class="error"></div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('login-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    const errorBox = document.getElementById('error');
+    errorBox.textContent = '';
+    const response = await fetch('/api/v1/auth/login', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({username: form.get('username'), password: form.get('password')}),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      errorBox.textContent = data.detail || '登录失败';
+      return;
+    }
+    location.href = '/';
+  });
+</script>
+{% endblock %}

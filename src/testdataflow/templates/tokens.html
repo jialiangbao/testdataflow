@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}API Keys - TestDataFlow{% endblock %}
+{% block content %}
+<div class="page-head"><h1>API Keys</h1></div>
+
+<section class="panel">
+  <h2>创建 API Key</h2>
+  <p class="muted">请求时使用 <code>Authorization: Bearer &lt;key&gt;</code>。<code>read</code> 仅可读取，<code>write</code> 可创建与修改数据。</p>
+  <form id="create-token-form" class="inline-form">
+    <input name="name" placeholder="用途名称，如 Jenkins 定时回传" required>
+    <label class="check"><input type="checkbox" name="scope" value="read" checked> read</label>
+    <label class="check"><input type="checkbox" name="scope" value="write" checked> write</label>
+    <button type="submit" class="btn primary">创建</button>
+  </form>
+  <div id="token-result" class="notice"></div>
+</section>
+
+<section class="panel">
+  <h2>有效 API Keys</h2>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>名称</th><th>前缀</th><th>权限</th><th>创建时间</th><th>最近使用</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for token in tokens %}
+      <tr>
+        <td>{{ token.id }}</td>
+        <td>{{ token.name }}</td>
+        <td class="mono">{{ token.token_prefix }}…</td>
+        <td>{% for scope in token.scopes %}<span class="tag">{{ scope }}</span>{% endfor %}</td>
+        <td class="muted">{{ token.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+        <td class="muted">{{ token.last_used_at.strftime('%Y-%m-%d %H:%M:%S') if token.last_used_at else '-' }}</td>
+        <td><button class="btn-link revoke-btn" data-id="{{ token.id }}">撤销</button></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="empty">还没有 API Key。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('create-token-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    const scopes = form.getAll('scope');
+    if (!scopes.length) scopes.push('read');
+    const response = await fetch('/api/v1/tokens', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: form.get('name'), scopes}),
+    });
+    const data = await response.json().catch(() => ({}));
+    const box = document.getElementById('token-result');
+    if (!response.ok) {
+      box.textContent = data.detail || ('创建失败: ' + response.status);
+      box.className = 'notice error';
+      return;
+    }
+    box.className = 'notice success';
+    box.innerHTML = '请立即保存，令牌只显示一次：<br><code class="token-value"></code>';
+    box.querySelector('.token-value').textContent = data.token;
+    event.target.reset();
+  });
+
+  document.querySelectorAll('.revoke-btn').forEach((button) => {
+    button.addEventListener('click', async () => {
+      if (!confirm('确认撤销这个 API Key？')) return;
+      const response = await fetch(`/api/v1/tokens/${button.dataset.id}`, {method: 'DELETE'});
+      if (response.ok) location.reload();
+      else alert('撤销失败');
+    });
+  });
+</script>
+{% endblock %}

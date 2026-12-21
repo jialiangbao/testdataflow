@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}TestDataFlow{% endblock %}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{% if user %}
+<header class="topbar">
+  <a class="brand" href="/">TestDataFlow</a>
+  <nav>
+    <a href="/">项目</a>
+    <a href="/tokens">API Keys</a>
+  </nav>
+  <div class="user">
+    <span>{{ user.display_name or user.username }}</span>
+    <button id="logout-btn" class="btn-link">退出</button>
+  </div>
+</header>
+{% endif %}
+<main class="container">
+  {% block content %}{% endblock %}
+</main>
+<script>
+  const logoutBtn = document.getElementById('logout-btn');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async () => {
+      await fetch('/api/v1/auth/logout', {method: 'POST'});
+      location.href = '/login';
+    });
+  }
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

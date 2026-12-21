@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}项目 - TestDataFlow{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>项目</h1>
+</div>
+
+<div class="grid cards">
+  {% for project in projects %}
+  <a class="card project-card" href="/projects/{{ project.id }}">
+    <div class="project-key">{{ project.key }}</div>
+    <div class="project-name">{{ project.name }}</div>
+    <div class="muted">{{ project.description or '暂无描述' }}</div>
+    <div class="stats-row">
+      <span><strong>{{ project.case_count }}</strong> 用例</span>
+      <span><strong>{{ project.run_count }}</strong> 测试运行</span>
+    </div>
+  </a>
+  {% else %}
+  <div class="empty">还没有项目，先创建一个。</div>
+  {% endfor %}
+</div>
+
+<section class="panel">
+  <h2>新建项目</h2>
+  <form id="create-project-form" class="inline-form">
+    <input name="name" placeholder="项目名称" required>
+    <input name="key" placeholder="Key（可选，如 HFL）">
+    <input name="description" placeholder="描述（可选）">
+    <button type="submit" class="btn primary">创建</button>
+  </form>
+  <div id="error" class="error"></div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('create-project-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    const body = {name: form.get('name'), description: form.get('description') || null};
+    if (form.get('key')) body.key = form.get('key');
+    const response = await fetch('/api/v1/projects', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      document.getElementById('error').textContent = data.detail || ('创建失败: ' + response.status);
+      return;
+    }
+    location.reload();
+  });
+</script>
+{% endblock %}

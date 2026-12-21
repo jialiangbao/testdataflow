@@ -1,0 +1,19 @@
+services:
+  testdataflow:
+    build: .
+    image: testdataflow:latest
+    container_name: testdataflow
+    restart: unless-stopped
+    ports:
+      - "${TDF_PUBLISH_PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      TDF_DATABASE_URL: sqlite:////app/data/testdataflow.db
+      TDF_HOST: 0.0.0.0
+      TDF_PORT: 8000
+    volumes:
+      - tdf_data:/app/data
+
+volumes:
+  tdf_data:

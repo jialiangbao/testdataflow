@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} - TestDataFlow{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/">项目</a> / {{ project.key }}</div>
+    <h1>{{ project.name }} <span class="tag">{{ project.key }}</span></h1>
+    {% if project.description %}<p class="muted">{{ project.description }}</p>{% endif %}
+  </div>
+</div>
+
+<section class="panel">
+  <h2>导入 JUnit 结果</h2>
+  <p class="muted">直接上传 JUnit XML 写入测试运行，无需提前登记用例或维护 ID 映射。同名运行会按结果标识更新已有结果。</p>
+  <form id="import-form" class="inline-form">
+    <input type="file" name="files" accept=".xml,application/xml,text/xml" multiple required>
+    <input name="name" placeholder="运行名称（不填则使用 run_id）">
+    <input name="run_id" type="number" min="1" placeholder="追加到已有运行 ID（可选）">
+    <button type="submit" class="btn primary">导入</button>
+  </form>
+  <div id="import-result" class="notice"></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>测试运行 <span class="tag">{{ runs|length }}</span></h2>
+  </div>
+  <form id="create-run-form" class="inline-form">
+    <input name="name" placeholder="运行名称，如 Enterprise--0.3.26-Scheduled-20261221" required>
+    <button type="submit" class="btn">新建空运行</button>
+  </form>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>名称</th><th>类型</th><th>状态</th><th>结果数</th><th>创建时间</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for run in runs %}
+      <tr>
+        <td>{{ run.id }}</td>
+        <td>{{ run.name }}</td>
+        <td>{{ run.run_type }}</td>
+        <td><span class="badge status-{{ run.status|lower }}">{{ run.status }}</span></td>
+        <td>{{ run.result_count }}</td>
+        <td class="muted">{{ run.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+        <td><a href="/runs/{{ run.id }}">查看</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="empty">还没有测试运行，导入一份 JUnit 报告开始。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>用例库 <span class="tag">{{ case_total }}</span></h2>
+  </div>
+  <form id="create-case-form" class="inline-form">
+    <input name="name" placeholder="用例名称" required>
+    <input name="identifier" placeholder="标识（可选，默认 class::name）">
+    <input name="class_name" placeholder="类名（可选）">
+    <input name="folder" placeholder="目录，如 Operations/Events（可选）" list="folder-list">
+    <datalist id="folder-list">
+      {% for folder in folders %}<option value="{{ folder }}"></option>{% endfor %}
+    </datalist>
+    <input name="tags" placeholder="标签，逗号分隔（如 autotest,smoke）">
+    <label class="check"><input type="checkbox" name="automated" value="true"> 自动化</label>
+    <button type="submit" class="btn">新增用例</button>
+  </form>
+  <div id="case-error" class="error"></div>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>标识</th><th>名称</th><th>目录</th><th>标签</th><th>自动化</th></tr>
+    </thead>
+    <tbody>
+      {% for case in cases %}
+      <tr>
+        <td>{{ case.id }}</td>
+        <td class="mono">{{ case.identifier }}</td>
+        <td>{{ case.name }}</td>
+        <td>{{ case.folder_path or '-' }}</td>
+        <td>
+          {% for tag in case.tags %}<span class="tag">{{ tag }}</span>{% endfor %}
+        </td>
+        <td>{{ '是' if case.automated else '否' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="empty">用例库为空。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  const projectId = {{ project.id }};
+
+  document.getElementById('import-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const fd = new FormData(form);
+    const box = document.getElementById('import-result');
+    if (!fd.get('name')) fd.delete('name');
+    if (!fd.get('run_id')) fd.delete('run_id');
+    box.textContent = '导入中...';
+    const response = await fetch(`/api/v1/projects/${projectId}/runs/import`, {method: 'POST', body: fd});
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      box.textContent = data.detail || ('导入失败: ' + response.status);
+      box.className = 'notice error';
+      return;
+    }
+    box.textContent = `导入完成：运行 #${data.run_id}，共 ${data.total} 条结果（新增 ${data.imported}，更新 ${data.updated}）`;
+    box.className = 'notice success';
+    setTimeout(() => location.href = `/runs/${data.run_id}`, 600);
+  });
+
+  document.getElementById('create-run-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    const response = await fetch(`/api/v1/projects/${projectId}/runs`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: form.get('name')}),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      alert(data.detail || ('创建失败: ' + response.status));
+      return;
+    }
+    location.reload();
+  });
+
+  document.getElementById('create-case-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    const body = {
+      name: form.get('name'),
+      class_name: form.get('class_name') || null,
+      folder: form.get('folder') || null,
+      automated: form.get('automated') === 'true',
+      tags: (form.get('tags') || '').split(',').map(t => t.trim()).filter(Boolean),
+    };
+    if (form.get('identifier')) body.identifier = form.get('identifier');
+    const response = await fetch(`/api/v1/projects/${projectId}/cases`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      document.getElementById('case-error').textContent = data.detail || ('创建失败: ' + response.status);
+      return;
+    }
+    location.reload();
+  });
+</script>
+{% endblock %}

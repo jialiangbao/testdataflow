@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}{{ run.name }} - TestDataFlow{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/">项目</a> / <a href="/projects/{{ project.id }}">{{ project.name }}</a> / 运行 #{{ run.id }}</div>
+    <h1>{{ run.name }}</h1>
+    <div class="meta-line">
+      <span>类型：{{ run.run_type }}</span>
+      <span>状态：<span class="badge status-{{ run.status|lower }}">{{ run.status }}</span></span>
+      <span>创建：{{ run.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+      {% if run.completed_at %}<span>完成：{{ run.completed_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>{% endif %}
+      {% if run.allure_url %}<a href="{{ run.allure_url }}" target="_blank" rel="noopener">Allure 报告</a>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="grid summary-cards">
+  <div class="card stat"><div class="stat-value">{{ summary.total }}</div><div class="muted">总数</div></div>
+  <div class="card stat pass"><div class="stat-value">{{ summary.passed }}</div><div class="muted">通过</div></div>
+  <div class="card stat fail"><div class="stat-value">{{ summary.failed }}</div><div class="muted">失败</div></div>
+  <div class="card stat error"><div class="stat-value">{{ summary.error }}</div><div class="muted">错误</div></div>
+  <div class="card stat"><div class="stat-value">{{ summary.skipped }}</div><div class="muted">跳过</div></div>
+  <div class="card stat"><div class="stat-value">{{ summary.pass_rate }}%</div><div class="muted">通过率</div></div>
+  <div class="card stat"><div class="stat-value">{{ '%.1f'|format(summary.duration_ms / 1000) }}s</div><div class="muted">总耗时</div></div>
+</div>
+
+<section class="panel">
+  <h2>运行信息</h2>
+  <form id="run-meta-form" class="inline-form">
+    <input name="allure_url" placeholder="Allure 报告链接" value="{{ run.allure_url or '' }}">
+    <input name="note" placeholder="备注" value="{{ run.note or '' }}">
+    <button type="submit" class="btn">保存</button>
+  </form>
+  <div id="meta-msg" class="error"></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>结果明细</h2>
+    <form method="get" class="inline-form compact">
+      <select name="status">
+        <option value="">全部状态</option>
+        {% for value in ['passed', 'failed', 'error', 'skipped'] %}
+        <option value="{{ value }}" {% if filter_status == value %}selected{% endif %}>{{ value }}</option>
+        {% endfor %}
+      </select>
+      <input name="q" placeholder="搜索名称或类名" value="{{ filter_q }}">
+      <button type="submit" class="btn">筛选</button>
+    </form>
+  </div>
+  <table class="results-table">
+    <thead>
+      <tr><th>状态</th><th>类</th><th>名称</th><th>耗时</th><th>信息</th></tr>
+    </thead>
+    <tbody>
+      {% for result in results %}
+      <tr>
+        <td><span class="badge status-{{ result.status }}">{{ result.status }}</span></td>
+        <td class="mono">{{ result.class_name or '-' }}</td>
+        <td>
+          <div>{{ result.name }}</div>
+          {% if result.node_id %}<div class="muted mono small">{{ result.node_id }}</div>{% endif %}
+          {% if result.system_err or result.system_out or result.content %}
+          <details>
+            <summary>详情</summary>
+            {% if result.message %}<pre class="detail-block">{{ result.message }}</pre>{% endif %}
+            {% if result.content %}<pre class="detail-block">{{ result.content }}</pre>{% endif %}
+            {% if result.system_err %}<div class="detail-label">system-err</div><pre class="detail-block">{{ result.system_err }}</pre>{% endif %}
+            {% if result.system_out %}<div class="detail-label">system-out</div><pre class="detail-block">{{ result.system_out }}</pre>{% endif %}
+          </details>
+          {% endif %}
+        </td>
+        <td>{{ result.duration_ms }} ms</td>
+        <td class="small">{{ (result.message or '')[:160] }}{% if result.message and result.message|length > 160 %}…{% endif %}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="empty">没有结果。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('run-meta-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    const response = await fetch('/api/v1/runs/{{ run.id }}', {
+      method: 'PATCH',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        allure_url: form.get('allure_url') || null,
+        note: form.get('note') || null,
+      }),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      document.getElementById('meta-msg').textContent = data.detail || ('保存失败: ' + response.status);
+      return;
+    }
+    location.reload();
+  });
+</script>
+{% endblock %}
