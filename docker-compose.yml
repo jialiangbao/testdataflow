@@ -1,6 +1,10 @@
 services:
   testdataflow:
-    build: .
+    build:
+      context: .
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
     image: testdataflow:latest
     container_name: testdataflow
     restart: unless-stopped

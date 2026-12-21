@@ -49,7 +49,7 @@ docker compose up -d --build
 curl http://127.0.0.1:8000/health
 ```
 
-数据保存在名为 `tdf_data` 的卷中（容器内 `/app/data/testdataflow.db`）。对外端口由 `.env` 中的 `TDF_PUBLISH_PORT` 控制，默认 `8000`。
+数据保存在名为 `tdf_data` 的卷中（容器内 `/app/data/testdataflow.db`）。对外端口由 `.env` 中的 `TDF_PUBLISH_PORT` 控制，默认 `8000`；网络受限时可设置 `PYTHON_IMAGE` 和 `PIP_INDEX_URL` 使用镜像源。
 
 ## 环境变量
 
