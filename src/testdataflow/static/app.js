@@ -113,7 +113,7 @@
     }
   });
 
-  document.querySelectorAll('dialog').forEach((dialog) => {
+  document.querySelectorAll('dialog:not([data-managed-close])').forEach((dialog) => {
     dialog.addEventListener('click', (event) => {
       if (event.target === dialog) dialog.close();
     });

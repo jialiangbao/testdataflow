@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Annotated
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
+from pydantic import BeforeValidator
 from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
@@ -14,7 +16,7 @@ from .api.deps import get_db, resolve_auth
 from .api.runs import _run_out
 from .models import ApiToken, Case, Folder, Project, TestResult, TestRun
 from .services.cases import serialize_case
-from .services.ingest import summarize_run
+from .services.ingest import compute_pass_rate, summarize_run
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -190,9 +192,12 @@ def cases_page(
     request: Request,
     q: str | None = Query(default=None, max_length=256),
     tag: str | None = Query(default=None, max_length=128),
-    automated: bool | None = Query(default=None),
+    automated: Annotated[
+        bool | None, Query(), BeforeValidator(lambda value: None if value == "" else value)
+    ] = None,
     folder: str | None = Query(default=None, max_length=1024),
     page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
     case: int | None = Query(default=None),
     db: Session = Depends(get_db),
 ):
@@ -218,7 +223,7 @@ def cases_page(
     active_folder_label = None
     if folder == "__none__":
         conditions.append(Case.folder_id.is_(None))
-        active_folder_label = "未分类"
+        active_folder_label = "未分配模块"
     elif folder:
         target_path = folder.strip("/")
         match = next((item for item in folders if item.path == target_path), None)
@@ -248,8 +253,9 @@ def cases_page(
     if automated is not None:
         conditions.append(Case.automated.is_(automated))
 
+    if page_size not in (10, 20, 30, 50, 100):
+        raise HTTPException(status_code=422, detail="Unsupported page size")
     total = db.scalar(select(func.count(Case.id)).where(*conditions)) or 0
-    page_size = 30
     pages = max(1, (total + page_size - 1) // page_size)
     page = min(page, pages)
     rows = db.scalars(
@@ -265,6 +271,7 @@ def cases_page(
         key: value
         for key, value in {
             "folder": folder,
+            "page_size": page_size,
             "q": q,
             "tag": tag,
             "automated": (
@@ -279,6 +286,13 @@ def cases_page(
     def page_url(target_page: int) -> str:
         params = dict(base_params)
         params["page"] = target_page
+        return f"/projects/{project_id}/cases?{urlencode(params)}"
+
+    def folder_url(target_folder: str | None) -> str:
+        params = dict(base_params)
+        params.pop("folder", None)
+        if target_folder:
+            params["folder"] = target_folder
         return f"/projects/{project_id}/cases?{urlencode(params)}"
 
     return templates.TemplateResponse(
@@ -297,6 +311,7 @@ def cases_page(
             "unfiled_count": unfiled_count,
             "page": page,
             "pages": pages,
+            "page_size": page_size,
             "active_folder": folder or "",
             "active_folder_label": active_folder_label,
             "filter_q": q or "",
@@ -306,6 +321,7 @@ def cases_page(
             ),
             "all_tags": all_tags,
             "base_params": base_params,
+            "folder_url": folder_url,
             "prev_url": page_url(page - 1) if page > 1 else None,
             "next_url": page_url(page + 1) if page < pages else None,
             "initial_case_id": case,
@@ -319,6 +335,7 @@ def runs_page(
     request: Request,
     q: str | None = Query(default=None, max_length=256),
     page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=5, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
     user = _current_user(request, db)
@@ -328,8 +345,9 @@ def runs_page(
     conditions = [TestRun.project_id == project_id]
     if q and q.strip():
         conditions.append(TestRun.name.ilike(f"%{q.strip()}%"))
+    if page_size not in (5, 10, 20, 30, 50, 100):
+        raise HTTPException(status_code=422, detail="Unsupported page size")
     total = db.scalar(select(func.count(TestRun.id)).where(*conditions)) or 0
-    page_size = 20
     pages = max(1, (total + page_size - 1) // page_size)
     page = min(page, pages)
     rows = db.scalars(
@@ -366,7 +384,7 @@ def runs_page(
             {
                 "run": _run_out(db, run),
                 "stats": bucket,
-                "pass_rate": round(passed / run_total * 100, 1) if run_total else 0.0,
+                "pass_rate": compute_pass_rate(passed, run_total, bucket["skipped"]),
             }
         )
 
@@ -382,7 +400,7 @@ def runs_page(
     case_options = _case_options(db, project_id)
 
     def page_url(target_page: int) -> str:
-        params: dict[str, object] = {}
+        params: dict[str, object] = {"page_size": page_size}
         if q and q.strip():
             params["q"] = q
         params["page"] = target_page
@@ -400,6 +418,7 @@ def runs_page(
             "total": total,
             "page": page,
             "pages": pages,
+            "page_size": page_size,
             "filter_q": q or "",
             "prev_url": page_url(page - 1) if page > 1 else None,
             "next_url": page_url(page + 1) if page < pages else None,

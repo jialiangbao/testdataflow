@@ -477,7 +477,13 @@ select { cursor: pointer; }
   justify-content: space-between;
   align-items: center;
   margin-top: 16px;
+  gap: 10px;
+  flex-wrap: wrap;
 }
+.pagination-info { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.page-size-form { margin: 0; }
+.page-size-label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.page-size-label select { width: auto; min-width: 62px; padding: 5px 8px; }
 .callout {
   display: flex;
   gap: 12px;
@@ -626,6 +632,7 @@ select { cursor: pointer; }
 .project-card-foot { margin-top: 12px; font-size: 12px; display: flex; align-items: center; }
 .project-card-foot .muted { display: inline-flex; align-items: center; gap: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-card-actions { position: absolute; top: 12px; right: 12px; display: flex; gap: 2px; }
+.project-card-note { margin-top: 10px; }
 
 /* ---------- Project overview ---------- */
 .project-hero {
@@ -698,7 +705,8 @@ select { cursor: pointer; }
 .stat-value { font-size: 24px; font-weight: 800; line-height: 1.25; letter-spacing: -.01em; }
 .stat-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
-.overview-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 16px; align-items: start; }
+.overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.overview-grid > .card { min-width: 0; }
 .overview-grid.bottom { margin-top: 16px; grid-template-columns: .85fr 1.15fr; }
 .run-list { display: flex; flex-direction: column; gap: 4px; }
 .run-row {
@@ -737,7 +745,7 @@ select { cursor: pointer; }
 /* ---------- Repository (cases) ---------- */
 .repo-layout {
   display: grid;
-  grid-template-columns: 224px minmax(300px, 1fr) minmax(420px, 520px);
+  grid-template-columns: 300px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -764,6 +772,21 @@ select { cursor: pointer; }
   padding: 2px 8px 10px;
 }
 .tree-nav { display: flex; flex-direction: column; gap: 1px; }
+.tree-header { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 10px; }
+.tree-header .pane-title { padding: 0 4px; }
+.folder-row { display: flex; align-items: center; gap: 2px; padding-left: calc(var(--depth, 0) * 14px); border-radius: 7px; }
+.folder-row:hover { background: var(--surface-soft); }
+.folder-row > .tree-item { flex: 1; padding: 7px 4px; }
+.folder-toggle, .folder-toggle-spacer { width: 18px; height: 24px; flex: none; }
+.folder-toggle { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: none; background: transparent; color: var(--muted); cursor: pointer; border-radius: 4px; }
+.folder-toggle:hover { color: var(--primary); background: var(--primary-soft); }
+.folder-toggle .icon { width: 13px; height: 13px; transition: transform .15s; }
+.folder-toggle[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.folder-actions { display: flex; flex: none; opacity: 0; }
+.folder-actions .icon-btn { width: 22px; height: 26px; }
+.folder-actions .icon { width: 13px; height: 13px; }
+.folder-row:hover .folder-actions, .folder-row:focus-within .folder-actions { opacity: 1; }
+@media (hover: none) { .folder-actions { opacity: 1; } }
 .tree-item {
   display: flex;
   align-items: center;
@@ -815,39 +838,36 @@ select { cursor: pointer; }
 .id-chip { background: #f1f5f9; color: #475569; border-radius: 5px; padding: 1px 5px; font-size: 10px; font-weight: 700; flex: none; }
 .case-row-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 
-.detail-pane {
+.case-drawer-open { overflow: hidden; }
+.case-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: 55vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 0;
+  border: none;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
-  position: sticky;
-  top: 74px;
-  max-height: calc(100vh - 96px);
-  overflow-y: auto;
-  min-height: 420px;
+  color: var(--text);
+  box-shadow: -16px 0 48px rgba(15, 23, 42, .18);
 }
-.detail-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 60px 28px;
-  gap: 8px;
-  min-height: 420px;
+.case-drawer::backdrop { background: rgba(15, 23, 42, .42); }
+.case-drawer[open] { animation: drawer-in .2s ease-out; }
+.case-drawer .detail-editor { height: 100%; display: flex; flex-direction: column; }
+.case-drawer .case-form { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px; gap: 26px; }
+.case-drawer .detail-top { flex: none; padding: 20px 24px; }
+.case-drawer .detail-top h2 { max-width: none; white-space: normal; overflow-wrap: anywhere; }
+.case-drawer-footer { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-top: 1px solid var(--border); background: var(--surface); }
+.case-drawer-actions { display: flex; gap: 10px; margin-left: auto; }
+@keyframes drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@media (max-width: 900px) { .case-drawer { width: 90vw; } }
+@media (max-width: 600px) {
+  .case-drawer { width: 100vw; }
+  .case-drawer .case-form, .case-drawer .detail-top, .case-drawer-footer { padding: 16px; }
 }
-.placeholder-icon {
-  width: 58px;
-  height: 58px;
-  border-radius: 18px;
-  background: var(--primary-soft);
-  color: var(--primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 4px;
-}
-.placeholder-icon .icon { width: 26px; height: 26px; }
+@media (prefers-reduced-motion: reduce) { .case-drawer[open] { animation: none; } }
 .detail-top {
   display: flex;
   justify-content: space-between;
@@ -1057,7 +1077,7 @@ select { cursor: pointer; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1280px) {
-  .repo-layout { grid-template-columns: 200px minmax(260px, 1fr) minmax(380px, 460px); }
+  .repo-layout { grid-template-columns: 268px minmax(0, 1fr); }
   .overview-grid, .overview-grid.bottom { grid-template-columns: 1fr; }
   .detail-layout { grid-template-columns: 1fr; }
 }

@@ -39,10 +39,14 @@
       </div>
       <h2 class="project-title">{{ p.name }}</h2>
       <div class="project-card-stats">
-        <div><strong>{{ p.case_count }}</strong><span>用例</span></div>
+        <div><strong>{{ p.case_count }}</strong><span>用例总数</span></div>
         <div><strong>{{ p.automated_case_count }}</strong><span>自动化</span></div>
-        <div><strong>{{ p.run_count }}</strong><span>运行</span></div>
+        <div><strong>{{ p.manual_case_count }}</strong><span>手工</span></div>
+        <div><strong>{{ p.run_count }}</strong><span>测试运行</span></div>
       </div>
+      {% if p.case_count %}
+      <p class="muted small project-card-note">用例总数包含自动化与手工用例</p>
+      {% endif %}
       <div class="project-card-foot">
         {% if item.latest_run %}
         <span class="muted">{{ icon('clock') }} 最近运行：{{ item.latest_run.name }}</span>

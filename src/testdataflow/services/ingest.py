@@ -8,6 +8,13 @@ from ..models import TestResult, TestRun, utcnow
 from ..schemas import ClassSummary, RunSummaryOut
 
 
+def compute_pass_rate(passed: int, total: int, skipped: int = 0) -> float:
+    executed = total - skipped
+    if executed <= 0:
+        return 0.0
+    return round(passed / executed * 100, 2)
+
+
 def _result_fields(result: ParsedResult) -> dict:
     return {
         "suite_name": result.suite_name,
@@ -100,14 +107,15 @@ def summarize_run(db: Session, run_id: int) -> RunSummaryOut:
         for class_name, bucket in sorted(grouped.items())
     ]
     passed = counts.get("passed", 0)
+    skipped = counts.get("skipped", 0)
     return RunSummaryOut(
         run_id=run_id,
         total=total,
         passed=passed,
         failed=counts.get("failed", 0),
         error=counts.get("error", 0),
-        skipped=counts.get("skipped", 0),
-        pass_rate=round(passed / total * 100, 2) if total else 0.0,
+        skipped=skipped,
+        pass_rate=compute_pass_rate(passed, total, skipped),
         duration_ms=duration_ms,
         by_class=by_class,
     )

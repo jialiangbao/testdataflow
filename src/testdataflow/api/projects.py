@@ -24,6 +24,11 @@ def _project_out(db: Session, project: Project) -> ProjectOut:
             Case.project_id == project.id, Case.automated.is_(True)
         )
     )
+    manual_case_count = db.scalar(
+        select(func.count(Case.id)).where(
+            Case.project_id == project.id, Case.automated.is_(False)
+        )
+    )
     run_count = db.scalar(
         select(func.count(TestRun.id)).where(TestRun.project_id == project.id)
     )
@@ -41,6 +46,7 @@ def _project_out(db: Session, project: Project) -> ProjectOut:
         created_at=project.created_at,
         case_count=case_count or 0,
         automated_case_count=automated_case_count or 0,
+        manual_case_count=manual_case_count or 0,
         run_count=run_count or 0,
         latest_run_at=latest_run_at,
         updated_at=updated_at,

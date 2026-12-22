@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import ApiToken, utcnow
 from ..schemas import TokenCreate, TokenCreated, TokenOut
-from ..security import generate_api_token
+from ..security import decrypt_token_secret, encrypt_token_secret, generate_api_token
 from .deps import AuthContext, get_auth, get_db, get_settings, require_scope
 
 router = APIRouter(prefix="/tokens", tags=["tokens"])
@@ -39,6 +39,7 @@ def create_token(
         name=payload.name.strip(),
         token_prefix=prefix,
         token_hash=token_hash,
+        secret_encrypted=encrypt_token_secret(secret, settings),
         scopes=scopes,
     )
     db.add(row)
@@ -55,6 +56,28 @@ def create_token(
         revoked_at=row.revoked_at,
         token=secret,
     )
+
+
+@router.get("/{token_id}/secret")
+def get_token_secret(
+    token_id: int,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings=Depends(get_settings),
+    context: AuthContext = Depends(get_auth),
+) -> dict:
+    if context.source != "session":
+        raise HTTPException(status_code=403, detail="请登录后复制密钥")
+    row = db.get(ApiToken, token_id)
+    if row is None or row.revoked_at is not None:
+        raise HTTPException(status_code=404, detail="密钥不存在或已撤销")
+    if row.user_id != context.user.id and context.user.role != "admin":
+        raise HTTPException(status_code=403, detail="不能复制其他用户的密钥")
+    secret = decrypt_token_secret(row.secret_encrypted, settings)
+    if secret is None:
+        raise HTTPException(status_code=409, detail="此密钥未保存可恢复副本，请新建密钥替换")
+    response.headers["Cache-Control"] = "no-store"
+    return {"token": secret}
 
 
 @router.delete("/{token_id}")

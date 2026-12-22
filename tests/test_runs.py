@@ -28,7 +28,7 @@ def test_junit_import_without_case_mapping(session_client: TestClient, project):
         "failed": 1,
         "error": 0,
         "skipped": 1,
-        "pass_rate": 50.0,
+        "pass_rate": 66.67,
         "duration_ms": 1850,
         "by_class": summary["by_class"],
     }
@@ -88,6 +88,25 @@ def test_junit_import_without_case_mapping(session_client: TestClient, project):
     assert patched.json()["note"] == "daily run"
     assert patched.json()["metadata"] == {"edition": "Enterprise", "version": "0.3.26"}
     assert patched.json()["result_count"] == 5
+
+
+def test_pass_rate_excludes_skipped_consistently(session_client, project):
+    empty = session_client.post(f"/api/v1/projects/{project['id']}/runs", json={"name": "empty"}).json()
+    assert session_client.get(f"/api/v1/runs/{empty['id']}/summary").json()["pass_rate"] == 0.0
+    samples = [
+        ('<testcase name="pass"/><testcase name="skip"><skipped/></testcase>', 100.0),
+        ('<testcase name="skip"><skipped/></testcase>', 0.0),
+        ('<testcase name="pass"/><testcase name="error"><error/></testcase><testcase name="skip"><skipped/></testcase>', 50.0),
+    ]
+    for index, (cases, expected) in enumerate(samples):
+        imported = _upload(session_client, project["id"], xml=f'<testsuite name="suite">{cases}</testsuite>', name=f"rate-{index}")
+        assert imported.status_code == 200, imported.text
+        run_id = imported.json()["run_id"]
+        assert imported.json()["summary"]["pass_rate"] == expected
+        assert session_client.get(f"/api/v1/runs/{run_id}/summary").json()["pass_rate"] == expected
+        listing = session_client.get(f"/projects/{project['id']}/runs")
+        assert next(item["pass_rate"] for item in listing.context["runs"] if item["run"].id == run_id) == expected
+        assert session_client.get(f"/runs/{run_id}").context["summary"].pass_rate == expected
 
 
 def test_json_result_push_and_run_crud(session_client: TestClient, project):

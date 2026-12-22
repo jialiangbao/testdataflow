@@ -49,6 +49,20 @@ class Database:
         from . import models  # noqa: F401  ensure models are registered
 
         Base.metadata.create_all(self.engine)
+        self._add_missing_columns()
+
+    def _add_missing_columns(self) -> None:
+        # create_all does not add columns to existing tables.
+        if not self.url.startswith("sqlite"):
+            return
+        with self.engine.begin() as conn:
+            columns = {
+                row[1] for row in conn.exec_driver_sql("PRAGMA table_info(api_tokens)")
+            }
+            if columns and "secret_encrypted" not in columns:
+                conn.exec_driver_sql(
+                    "ALTER TABLE api_tokens ADD COLUMN secret_encrypted VARCHAR(2048)"
+                )
 
     def dispose(self) -> None:
         self.engine.dispose()

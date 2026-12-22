@@ -34,7 +34,7 @@
     <div class="stat-body">
       <div class="stat-label">用例总数</div>
       <div class="stat-value">{{ project.case_count }}</div>
-      <div class="stat-sub">{{ folder_count }} 个目录 · {{ tag_count }} 个标签</div>
+      <div class="stat-sub">{{ folder_count }} 个模块 · {{ tag_count }} 个标签</div>
     </div>
   </div>
   <div class="stat-card">
@@ -43,7 +43,17 @@
       <div class="stat-label">自动化用例</div>
       <div class="stat-value">{{ project.automated_case_count }}</div>
       <div class="stat-sub">
-        {% if project.case_count %}占比 {{ '%.1f'|format(project.automated_case_count / project.case_count * 100) }}%{% else %}暂无数据{% endif %}
+        {% if project.case_count %}占全部用例 {{ '%.1f'|format(project.automated_case_count / project.case_count * 100) }}%{% else %}暂无数据{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon tint-slate">{{ icon('edit') }}</div>
+    <div class="stat-body">
+      <div class="stat-label">手工用例</div>
+      <div class="stat-value">{{ project.manual_case_count }}</div>
+      <div class="stat-sub">
+        {% if project.case_count %}占全部用例 {{ '%.1f'|format(project.manual_case_count / project.case_count * 100) }}%{% else %}暂无数据{% endif %}
       </div>
     </div>
   </div>
@@ -61,7 +71,7 @@
       <div class="stat-label">最近通过率</div>
       <div class="stat-value">{% if latest_summary %}{{ latest_summary.pass_rate }}%{% else %}—{% endif %}</div>
       <div class="stat-sub">
-        {% if latest_summary %}{{ latest_summary.passed }}/{{ latest_summary.total }} 通过{% else %}导入测试结果后展示{% endif %}
+        {% if latest_summary %}{{ latest_summary.passed }}/{{ latest_summary.total - latest_summary.skipped }} 通过{% if latest_summary.skipped %} · 跳过 {{ latest_summary.skipped }} 条不计入{% endif %}{% else %}导入测试结果后展示{% endif %}
       </div>
     </div>
   </div>
@@ -220,7 +230,7 @@
           <span class="case-picker-count" data-case-count></span>
         </div>
         <div class="case-picker-tools">
-          <div class="search-box grow">{{ icon('search') }}<input data-case-search placeholder="搜索用例名称、标识或目录"></div>
+          <div class="search-box grow">{{ icon('search') }}<input data-case-search placeholder="搜索用例名称、标识或模块"></div>
           <button type="button" class="btn small" data-case-select-all>全选</button>
           <button type="button" class="btn small ghost" data-case-clear>清空</button>
         </div>

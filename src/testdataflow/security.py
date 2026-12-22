@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
 
 import jwt
+from cryptography.fernet import Fernet, InvalidToken
 
 from .config import Settings
 
@@ -62,3 +64,21 @@ def generate_api_token(prefix: str) -> tuple[str, str, str]:
     """Return (full secret, display prefix, sha256 hash)."""
     secret = prefix + secrets.token_urlsafe(32)
     return secret, secret[:12], hash_api_token(secret)
+
+
+def _token_cipher(settings: Settings) -> Fernet:
+    key = hashlib.sha256(f"tdf-api-token:{settings.secret_key}".encode("utf-8")).digest()
+    return Fernet(base64.urlsafe_b64encode(key))
+
+
+def encrypt_token_secret(secret: str, settings: Settings) -> str:
+    return _token_cipher(settings).encrypt(secret.encode("utf-8")).decode("ascii")
+
+
+def decrypt_token_secret(stored: str | None, settings: Settings) -> str | None:
+    if not stored:
+        return None
+    try:
+        return _token_cipher(settings).decrypt(stored.encode("ascii")).decode("utf-8")
+    except (InvalidToken, ValueError, UnicodeError):
+        return None

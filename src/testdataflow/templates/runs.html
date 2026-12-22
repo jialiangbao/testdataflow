@@ -18,6 +18,7 @@
   </div>
   <form method="get" class="search-box" action="/projects/{{ project.id }}/runs">
     {{ icon('search') }}
+    <input type="hidden" name="page_size" value="{{ page_size }}">
     <input name="q" value="{{ filter_q }}" placeholder="搜索运行名称">
   </form>
 </div>
@@ -61,13 +62,6 @@
   </article>
   {% endfor %}
 </div>
-{% if pages > 1 %}
-<div class="pagination">
-  {% if prev_url %}<a class="btn small" href="{{ prev_url }}">{{ icon('chevron-left') }} 上一页</a>{% else %}<span></span>{% endif %}
-  <span class="muted small">第 {{ page }} / {{ pages }} 页</span>
-  {% if next_url %}<a class="btn small" href="{{ next_url }}">下一页 {{ icon('chevron-right') }}</a>{% else %}<span></span>{% endif %}
-</div>
-{% endif %}
 {% else %}
 <div class="empty-state big">
   <div class="empty-icon">{{ icon('play') }}</div>
@@ -79,6 +73,22 @@
   </div>
 </div>
 {% endif %}
+
+<div class="pagination">
+  {% if prev_url %}<a class="btn small" href="{{ prev_url }}">{{ icon('chevron-left') }} 上一页</a>{% else %}<span></span>{% endif %}
+  <div class="pagination-info">
+    <span class="muted small">第 {{ page }} / {{ pages }} 页</span>
+    <form method="get" class="page-size-form" action="/projects/{{ project.id }}/runs">
+      {% if filter_q %}<input type="hidden" name="q" value="{{ filter_q }}">{% endif %}
+      <label class="page-size-label">每页
+        <select name="page_size" aria-label="每页条数" onchange="this.form.submit()">
+          {% for size in [5, 10, 20, 30, 50, 100] %}<option value="{{ size }}" {% if page_size == size %}selected{% endif %}>{{ size }}</option>{% endfor %}
+        </select>条
+      </label>
+    </form>
+  </div>
+  {% if next_url %}<a class="btn small" href="{{ next_url }}">下一页 {{ icon('chevron-right') }}</a>{% else %}<span></span>{% endif %}
+</div>
 
 <dialog id="run-create-dialog" class="dialog">
   <form id="run-create-form" class="dialog-form">
@@ -99,7 +109,7 @@
           <span class="case-picker-count" data-case-count></span>
         </div>
         <div class="case-picker-tools">
-          <div class="search-box grow">{{ icon('search') }}<input data-case-search placeholder="搜索用例名称、标识或目录"></div>
+          <div class="search-box grow">{{ icon('search') }}<input data-case-search placeholder="搜索用例名称、标识或模块"></div>
           <button type="button" class="btn small" data-case-select-all>全选</button>
           <button type="button" class="btn small ghost" data-case-clear>清空</button>
         </div>

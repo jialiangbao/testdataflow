@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import String, cast, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import Case, Folder, Project
@@ -12,6 +13,7 @@ from ..schemas import (
     CaseListOut,
     CaseOut,
     CaseUpdate,
+    FolderCreate,
     FolderOut,
 )
 from ..services.cases import (
@@ -222,6 +224,51 @@ def list_folders(
             .order_by(Folder.path)
         )
     )
+
+
+@router.post("/projects/{project_id}/folders", response_model=FolderOut, status_code=201)
+def create_folder(
+    project_id: int,
+    payload: FolderCreate,
+    db: Session = Depends(get_db),
+    _context: AuthContext = Depends(require_scope("write")),
+) -> Folder:
+    _get_project(db, project_id)
+    parent = None
+    if payload.parent_id is not None:
+        parent = db.get(Folder, payload.parent_id)
+        if parent is None or parent.project_id != project_id:
+            raise HTTPException(status_code=400, detail="父分类不属于当前项目")
+    path = f"{parent.path}/{payload.name}" if parent else payload.name
+    if len(path) > 1024:
+        raise HTTPException(status_code=422, detail="分类路径不能超过 1024 个字符")
+    folder = Folder(
+        project_id=project_id, parent_id=payload.parent_id, name=payload.name, path=path
+    )
+    db.add(folder)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="同一层级已存在此分类") from None
+    db.refresh(folder)
+    return folder
+
+
+@router.delete("/projects/{project_id}/folders/{folder_id}")
+def delete_folder(
+    project_id: int,
+    folder_id: int,
+    db: Session = Depends(get_db),
+    _context: AuthContext = Depends(require_scope("write")),
+) -> dict:
+    _get_project(db, project_id)
+    folder = db.get(Folder, folder_id)
+    if folder is None or folder.project_id != project_id:
+        raise HTTPException(status_code=404, detail="分类不存在")
+    db.delete(folder)
+    db.commit()
+    return {"ok": True}
 
 
 @router.get("/cases/{case_id}", response_model=CaseOut)

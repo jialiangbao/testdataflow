@@ -74,9 +74,23 @@ class ProjectOut(BaseModel):
     created_at: datetime
     case_count: int = 0
     automated_case_count: int = 0
+    manual_case_count: int = 0
     run_count: int = 0
     latest_run_at: datetime | None = None
     updated_at: datetime | None = None
+
+
+class FolderCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    parent_id: int | None = Field(default=None, ge=1)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value or "/" in value or "\\" in value or value == "__none__":
+            raise ValueError("分类名称不能为空，不能包含斜杠或使用保留名称 __none__")
+        return value
 
 
 class FolderOut(BaseModel):

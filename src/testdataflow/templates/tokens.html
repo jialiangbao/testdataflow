@@ -17,7 +17,7 @@
   {{ icon('key') }}
   <div>
     <strong>使用方式</strong>
-    <p class="muted small">请求头携带 <code>Authorization: Bearer &lt;key&gt;</code>。<code>read</code> 仅可读取数据，<code>write</code> 允许创建和修改数据。API Key 只在创建时完整显示一次，请妥善保存。</p>
+    <p class="muted small">请求头携带 <code>Authorization: Bearer &lt;key&gt;</code>。<code>read</code> 仅可读取数据，<code>write</code> 允许创建和修改数据。新建密钥会加密保存，可随时从列表复制；旧版仅保存哈希的密钥需要新建替换后才能复制。</p>
   </div>
 </div>
 
@@ -32,7 +32,7 @@
   <div class="table-wrap">
     <table class="data-table">
       <thead>
-        <tr><th>名称</th><th>令牌前缀</th><th>权限</th><th>创建时间</th><th>最近使用</th><th style="width: 80px"></th></tr>
+        <tr><th>名称</th><th>令牌前缀</th><th>权限</th><th>创建时间</th><th>最近使用</th><th style="width: 190px">操作</th></tr>
       </thead>
       <tbody>
         {% for token in tokens %}
@@ -47,7 +47,12 @@
           </td>
           <td class="muted">{{ token.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
           <td class="muted">{{ token.last_used_at.strftime('%Y-%m-%d %H:%M') if token.last_used_at else '从未使用' }}</td>
-          <td><button type="button" class="btn small danger-ghost revoke-btn" data-id="{{ token.id }}" data-name="{{ token.name }}">撤销</button></td>
+          <td>
+            {% if token.secret_encrypted %}
+            <button type="button" class="btn small copy-token-btn" data-id="{{ token.id }}">{{ icon('copy') }} 复制密钥</button>
+            {% else %}<span class="muted small" title="旧密钥仅保存哈希，无法恢复原文，请新建替换">旧密钥不可复制</span>{% endif %}
+            <button type="button" class="btn small danger-ghost revoke-btn" data-id="{{ token.id }}" data-name="{{ token.name }}">撤销</button>
+          </td>
         </tr>
         {% endfor %}
       </tbody>
@@ -89,28 +94,10 @@
   </form>
 </dialog>
 
-<dialog id="token-created-dialog" class="dialog">
-  <div class="dialog-form">
-    <div class="dialog-header">
-      <h3>API Key 已创建</h3>
-    </div>
-    <div class="dialog-body form-stack">
-      <p class="muted">请立即复制并保存，关闭后无法再次查看完整令牌：</p>
-      <div class="token-reveal">
-        <code id="token-value"></code>
-        <button type="button" class="btn small" id="copy-token-btn">{{ icon('copy') }} 复制</button>
-      </div>
-    </div>
-    <div class="dialog-footer">
-      <button type="button" class="btn primary" id="token-done-btn">我已保存</button>
-    </div>
-  </div>
-</dialog>
 {% endblock %}
 {% block scripts %}
 <script>
   const createForm = document.getElementById('token-create-form');
-  const createdDialog = document.getElementById('token-created-dialog');
 
   createForm.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -122,35 +109,51 @@
       errorBox.textContent = '至少选择一个权限范围';
       return;
     }
+    const submit = createForm.querySelector('[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true;
     try {
-      const result = await TDF.api('/api/v1/tokens', {
+      await TDF.api('/api/v1/tokens', {
         method: 'POST',
         body: { name: form.get('name').trim(), scopes },
       });
-      document.getElementById('token-value').textContent = result.token;
       document.getElementById('token-create-dialog').close();
-      createForm.reset();
-      createdDialog.showModal();
+      location.reload();
     } catch (err) {
       errorBox.textContent = err.message;
+    } finally {
+      submit.disabled = false;
     }
   });
 
-  document.getElementById('copy-token-btn').addEventListener('click', async () => {
-    const value = document.getElementById('token-value').textContent;
-    try {
-      await navigator.clipboard.writeText(value);
-      TDF.toast('已复制到剪贴板', 'success');
-    } catch (err) {
-      TDF.toast('复制失败，请手动选择复制', 'error');
-    }
+  document.querySelectorAll('.copy-token-btn').forEach((button) => {
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      let input;
+      try {
+        const result = await TDF.api(`/api/v1/tokens/${button.dataset.id}/secret`, { cache: 'no-store' });
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(result.token);
+        } else {
+          input = document.createElement('textarea');
+          input.value = result.token;
+          input.setAttribute('readonly', '');
+          input.style.position = 'fixed';
+          input.style.opacity = '0';
+          document.body.appendChild(input);
+          input.select();
+          if (!document.execCommand('copy')) throw new Error('复制失败，请使用支持剪贴板的浏览器');
+        }
+        TDF.toast('密钥已复制', 'success');
+      } catch (err) {
+        TDF.toast(err.message, 'error');
+      } finally {
+        input?.remove();
+        button.disabled = false;
+        button.focus();
+      }
+    });
   });
-
-  document.getElementById('token-done-btn').addEventListener('click', () => {
-    createdDialog.close();
-    location.reload();
-  });
-  createdDialog.addEventListener('close', () => location.reload());
 
   document.querySelectorAll('.revoke-btn').forEach((button) => {
     button.addEventListener('click', async () => {

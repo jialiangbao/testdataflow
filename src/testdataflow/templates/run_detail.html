@@ -57,6 +57,7 @@
     <div class="stat-body">
       <div class="stat-label">通过率</div>
       <div class="stat-value">{{ summary.pass_rate }}%</div>
+      <div class="stat-sub">{{ summary.passed }}/{{ summary.total - summary.skipped }} 通过{% if summary.skipped %} · 跳过 {{ summary.skipped }} 条不计入{% endif %}</div>
       <div class="progress"><span style="width: {{ summary.pass_rate }}%"></span></div>
     </div>
   </div>

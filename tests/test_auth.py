@@ -71,3 +71,41 @@ def test_api_token_lifecycle_and_scopes(app, session_client):
     revoked = session_client.delete(f"/api/v1/tokens/{payload['id']}")
     assert revoked.status_code == 200
     assert fresh.get("/api/v1/auth/me", headers=headers).status_code == 401
+
+
+def test_saved_token_can_be_copied_only_with_authorized_session(app, session_client):
+    from testdataflow.models import ApiToken, User
+    from testdataflow.security import hash_password
+
+    created = session_client.post("/api/v1/tokens", json={"name": "saved-key"}).json()
+    secret_url = f"/api/v1/tokens/{created['id']}/secret"
+    for _ in range(2):
+        response = session_client.get(secret_url)
+        assert response.status_code == 200
+        assert response.json()["token"] == created["token"]
+        assert response.headers["Cache-Control"] == "no-store"
+    with app.state.db.SessionLocal() as db:
+        row = db.get(ApiToken, created["id"])
+        assert row.secret_encrypted
+        assert created["token"] not in row.secret_encrypted
+        db.add(User(username="other", password_hash=hash_password("otherpw"), role="member"))
+        db.commit()
+    assert created["token"] not in session_client.get("/tokens").text
+    assert "secret_encrypted" not in session_client.get("/api/v1/tokens").text
+    assert TestClient(app).get(secret_url).status_code == 401
+    assert session_client.get(secret_url, headers={"Authorization": f"Bearer {created['token']}"}).status_code == 403
+    other = TestClient(app)
+    other.post("/api/v1/auth/login", json={"username": "other", "password": "otherpw"})
+    assert other.get(secret_url).status_code == 403
+    session_client.delete(f"/api/v1/tokens/{created['id']}")
+    assert session_client.get(secret_url).status_code == 404
+
+
+def test_legacy_token_migration_keeps_authentication(app, session_client):
+    created = session_client.post("/api/v1/tokens", json={"name": "legacy"}).json()
+    with app.state.db.engine.begin() as conn:
+        conn.exec_driver_sql("ALTER TABLE api_tokens DROP COLUMN secret_encrypted")
+    app.state.db.create_all()
+    app.state.db.create_all()
+    assert session_client.get(f"/api/v1/tokens/{created['id']}/secret").status_code == 409
+    assert session_client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {created['token']}"}).status_code == 200

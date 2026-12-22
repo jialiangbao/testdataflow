@@ -44,6 +44,7 @@ class ApiToken(Base):
     name: Mapped[str] = mapped_column(String(128))
     token_prefix: Mapped[str] = mapped_column(String(32))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    secret_encrypted: Mapped[str | None] = mapped_column(String(2048), default=None)
     scopes: Mapped[list[str]] = mapped_column(JSON, default=lambda: ["read", "write"])
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
