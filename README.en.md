@@ -58,20 +58,20 @@ pytest / Jenkins / other test tools
 
 ## Screenshots
 
-> These screenshots were captured in an isolated local demo environment. All projects, cases, and execution results are fictional; no real business data or complete API keys are shown. The screenshots show the Chinese interface; English is also available through the language selector. Click an image to view it at full size.
+> These screenshots were captured using the English interface and English demo content in an isolated local environment. All projects, cases, and execution results are fictional; no real business data or complete API keys are shown. Click an image to view it at full size.
 
 ### Project Overview
 
 See total cases, the manual/automated breakdown, recent test runs, and pass rates at a glance.
 
-![Project overview: case statistics, recent runs, and recently updated cases](assets/screenshots/project-overview.png)
+![Project overview: case statistics, recent runs, and recently updated cases](assets/screenshots/en/project-overview.png)
 
 <details>
 <summary><strong>Project workspace</strong> · Multiple projects and case statistics</summary>
 
 Keep products in separate projects and quickly assess the size of each case repository and its execution history.
 
-![Project workspace: project cards with manual and automated case counts](assets/screenshots/projects.png)
+![Project workspace: project cards with manual and automated case counts](assets/screenshots/en/projects.png)
 
 </details>
 
@@ -80,7 +80,7 @@ Keep products in separate projects and quickly assess the size of each case repo
 
 Organize cases by business module and filter by keyword, tag, and execution type. Expand or collapse module branches as needed.
 
-![Case repository: collapsible module tree, tags, and execution-type filters](assets/screenshots/case-library.png)
+![Case repository: collapsible module tree, tags, and execution-type filters](assets/screenshots/en/case-library.png)
 
 </details>
 
@@ -89,7 +89,7 @@ Organize cases by business module and filter by keyword, tag, and execution type
 
 Edit cases in a right-side drawer without losing the list context. Maintain preconditions and add, reorder, or remove execution steps.
 
-![Case editor drawer: preconditions, actions, and expected results](assets/screenshots/case-editor.png)
+![Case editor drawer: preconditions, actions, and expected results](assets/screenshots/en/case-editor.png)
 
 </details>
 
@@ -98,7 +98,7 @@ Edit cases in a right-side drawer without losing the list context. Maintain prec
 
 Choose the test scope directly from the project repository instead of adding cases one at a time.
 
-![New test run: case search, select-all control, and selection count](assets/screenshots/manual-run.png)
+![New test run: case search, select-all control, and selection count](assets/screenshots/en/manual-run.png)
 
 </details>
 
@@ -107,7 +107,7 @@ Choose the test scope directly from the project repository instead of adding cas
 
 Review historical result distributions. Pass rates exclude skipped results, and the list displays five runs per page by default.
 
-![Test run list: status counts, pass rates, and page-size selection](assets/screenshots/test-runs.png)
+![Test run list: status counts, pass rates, and page-size selection](assets/screenshots/en/test-runs.png)
 
 </details>
 
@@ -116,7 +116,7 @@ Review historical result distributions. Pass rates exclude skipped results, and 
 
 Inspect result counts, duration, failure messages, and breakdowns by class. Locate results by status or keyword.
 
-![Run details: result statistics, failure information, metadata, and breakdown by class](assets/screenshots/run-detail.png)
+![Run details: result statistics, failure information, metadata, and breakdown by class](assets/screenshots/en/run-detail.png)
 
 </details>
 
@@ -125,7 +125,7 @@ Inspect result counts, duration, failure messages, and breakdowns by class. Loca
 
 Assign separate keys to Jenkins, automation scripts, and reporting services. The list displays only prefixes; copying a complete key requires an explicit action.
 
-![API key management: scopes, last-used timestamps, copy controls, and revocation](assets/screenshots/api-keys.png)
+![API key management: scopes, last-used timestamps, copy controls, and revocation](assets/screenshots/en/api-keys.png)
 
 </details>
 
