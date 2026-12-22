@@ -2,6 +2,8 @@
 
 # TestDataFlow
 
+**简体中文** · [English](README.en.md)
+
 **轻量级测试数据中心**
 
 集中管理测试用例、测试运行与执行结果，让人工测试和自动化测试的数据清晰可查。
@@ -401,6 +403,8 @@ uv run pytest -q
 │   ├── services/     # 用例管理、结果导入与统计
 │   ├── templates/    # Jinja2 页面模板
 │   ├── static/       # 样式与前端交互
+│   ├── locales/en/   # 共享英文翻译表
+│   ├── i18n.py       # 语言选择与消息翻译
 │   ├── models.py     # 数据模型
 │   ├── junit.py      # JUnit XML 解析
 │   ├── security.py   # 密码、会话与 API Key 处理
