@@ -8,7 +8,7 @@
 
 Python 3.12+ · FastAPI · SQLite · Docker Compose
 
-[功能一览](#功能一览) · [快速开始](#快速开始) · [Docker 部署](#docker-部署) · [自动化集成](#自动化集成) · [API 文档](#api-文档)
+[功能一览](#功能一览) · [界面预览](#界面预览) · [快速开始](#快速开始) · [Docker 部署](#docker-部署) · [自动化集成](#自动化集成) · [API 文档](#api-文档)
 
 </div>
 
@@ -52,6 +52,79 @@ pytest / Jenkins / 其他测试工具
 - **通过率 = 通过数 ÷（结果总数 − 跳过数）× 100%**，失败与错误均计入分母。
 - 没有执行结果或全部跳过时，通过率显示为 `0%`，不视为全部通过。
 - 删除模块及其子模块会保留用例，将它们移到“未分配模块”。
+
+## 界面预览
+
+> 以下截图来自本地独立演示环境，项目、用例与执行结果均为虚构数据，不包含实际业务数据或完整 API Key。点击图片可查看原图。
+
+### 项目概览
+
+集中查看用例总量、手工与自动化占比、最近测试运行及通过率。
+
+![项目概览：用例统计、最近运行与最近更新用例](assets/screenshots/project-overview.png)
+
+<details>
+<summary><strong>项目工作区</strong> · 多项目管理与用例数量统计</summary>
+
+维护不同产品的独立项目，快速了解每个项目的用例与运行规模。
+
+![项目工作区：项目卡片及手工、自动化用例统计](assets/screenshots/projects.png)
+
+</details>
+
+<details>
+<summary><strong>模块化用例库</strong> · 多级模块树与组合筛选</summary>
+
+按业务模块组织用例，结合关键词、标签与执行类型筛选；模块层级支持展开和收起。
+
+![用例库：可折叠模块树、标签与执行类型筛选](assets/screenshots/case-library.png)
+
+</details>
+
+<details>
+<summary><strong>抽屉式用例编辑</strong> · 步骤与预期结果</summary>
+
+在右侧抽屉中编辑用例，保留列表上下文；支持维护前置条件，以及添加、调整和删除执行步骤。
+
+![用例编辑抽屉：前置条件、操作步骤与预期结果](assets/screenshots/case-editor.png)
+
+</details>
+
+<details>
+<summary><strong>手动创建运行</strong> · 默认全选，也可搜索并选择用例</summary>
+
+直接从项目用例库中选取本次测试范围，无需逐条添加。
+
+![新建测试运行：用例搜索、全选与选择数量](assets/screenshots/manual-run.png)
+
+</details>
+
+<details>
+<summary><strong>测试运行列表</strong> · 执行状态、通过率与分页</summary>
+
+查看历史运行的结果分布，通过率计算排除跳过结果，默认每页展示 5 次运行。
+
+![测试运行列表：状态统计、通过率与每页条数选择](assets/screenshots/test-runs.png)
+
+</details>
+
+<details>
+<summary><strong>执行结果明细</strong> · 状态筛选与失败定位</summary>
+
+查看结果总数、执行耗时、失败信息和按类分布，并按状态或关键词定位结果。
+
+![运行详情：结果统计、失败信息、运行元数据与按类分布](assets/screenshots/run-detail.png)
+
+</details>
+
+<details>
+<summary><strong>API Key 管理</strong> · 权限范围、复制与撤销</summary>
+
+为 Jenkins、自动化脚本和报表服务分别配置访问密钥；列表仅展示前缀，完整密钥需主动复制。
+
+![API Key 管理：权限范围、最近使用时间及复制和撤销操作](assets/screenshots/api-keys.png)
+
+</details>
 
 ## 快速开始
 
