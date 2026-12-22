@@ -1,4 +1,11 @@
 (function () {
+  const i18n = JSON.parse(document.getElementById('i18n-data').textContent);
+  const t = (message, parameters = {}) => {
+    const text = Object.hasOwn(i18n.messages, message) ? i18n.messages[message] : message;
+    return text.replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g, (match, key) =>
+      Object.hasOwn(parameters, key) ? String(parameters[key]) : match);
+  };
+
   const toast = (message, type = 'info') => {
     const box = document.getElementById('toasts');
     if (!box) return;
@@ -15,13 +22,14 @@
   const parseError = async (res) => {
     try {
       const data = await res.json();
-      if (typeof data.detail === 'string') return data.detail;
+      if (typeof data.message === 'string') return data.message;
+      if (typeof data.detail === 'string') return t(data.detail);
       if (Array.isArray(data.detail)) {
         return data.detail.map((item) => item.msg || JSON.stringify(item)).join('; ');
       }
       return JSON.stringify(data);
     } catch (err) {
-      return `请求失败（HTTP ${res.status}）`;
+      return t('请求失败（HTTP {status}）', { status: res.status });
     }
   };
 
@@ -32,7 +40,13 @@
       opts.headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
       opts.body = JSON.stringify(opts.body);
     }
-    const res = await fetch(url, opts);
+    let res;
+    try {
+      res = await fetch(url, opts);
+    } catch (err) {
+      if (err.name === 'AbortError') throw err;
+      throw new Error(t('网络连接失败，请检查网络后重试'));
+    }
     if (!res.ok) {
       const error = new Error(await parseError(res));
       error.status = res.status;
@@ -43,7 +57,7 @@
     return ct.includes('application/json') ? res.json() : res.text();
   };
 
-  const confirmDialog = (message, title = '确认操作') => new Promise((resolve) => {
+  const confirmDialog = (message, title = t('确认操作')) => new Promise((resolve) => {
     const dialog = document.getElementById('confirm-dialog');
     const ok = dialog.querySelector('#confirm-ok');
     const cancel = dialog.querySelector('[data-confirm-cancel]');
@@ -71,7 +85,7 @@
     if (!value) return '—';
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return String(value);
-    return date.toLocaleString('zh-CN', { hour12: false });
+    return date.toLocaleString(i18n.locale, { hour12: false });
   };
 
   const casePicker = (root) => {
@@ -85,7 +99,7 @@
       });
       const selected = checkboxes().filter((checkbox) => checkbox.checked).length;
       const count = root.querySelector('[data-case-count]');
-      if (count) count.textContent = `${selected} / ${checkboxes().length} 已选择`;
+      if (count) count.textContent = t('{selected} / {total} 已选择', { selected, total: checkboxes().length });
     };
     search?.addEventListener('input', refresh);
     root.querySelector('[data-case-select-all]')?.addEventListener('click', () => {
@@ -132,5 +146,19 @@
     }
   });
 
-  window.TDF = { toast, api, confirm: confirmDialog, openDialog, fmtDate, casePicker };
+  document.querySelectorAll('[data-language-select]').forEach((select) => {
+    select.addEventListener('change', async () => {
+      const language = select.value;
+      if (!['zh', 'en'].includes(language)) return;
+      if (document.querySelector('dialog[open]') &&
+          !await confirmDialog(t('切换语言将关闭当前窗口，未保存的修改会丢失。是否继续？'))) {
+        select.value = i18n.language;
+        return;
+      }
+      document.cookie = `tdf_language=${language}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+      location.reload();
+    });
+  });
+
+  window.TDF = { t, language: i18n.language, toast, api, confirm: confirmDialog, openDialog, fmtDate, casePicker };
 })();

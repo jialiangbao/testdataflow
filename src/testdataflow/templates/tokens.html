@@ -1,38 +1,39 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}API Keys · TestDataFlow{% endblock %}
-{% block breadcrumbs %}<span class="crumb-current">API Keys</span>{% endblock %}
+{% block title %}{{ _('API 密钥') }} · TestDataFlow{% endblock %}
+{% block breadcrumbs %}<span class="crumb-current">{{ _('API 密钥') }}</span>{% endblock %}
 {% block topbar_actions %}
-<button class="btn primary" data-open-dialog="token-create-dialog">{{ icon('plus') }} 创建 API Key</button>
+<button class="btn primary" data-open-dialog="token-create-dialog">{{ icon('plus') }} {{ _('创建 API Key') }}</button>
 {% endblock %}
 {% block content %}
 <div class="page-heading">
   <div>
-    <h1>API Keys</h1>
-    <p class="muted">用于脚本、Jenkins 与自动化工具访问 TestDataFlow API</p>
+    <h1>{{ _('API 密钥') }}</h1>
+    <p class="muted">{{ _('用于脚本、Jenkins 与自动化工具访问 TestDataFlow API') }}</p>
   </div>
 </div>
 
 <div class="callout">
   {{ icon('key') }}
   <div>
-    <strong>使用方式</strong>
-    <p class="muted small">请求头携带 <code>Authorization: Bearer &lt;key&gt;</code>。<code>read</code> 仅可读取数据，<code>write</code> 允许创建和修改数据。新建密钥会加密保存，可随时从列表复制；旧版仅保存哈希的密钥需要新建替换后才能复制。</p>
+    <strong>{{ _('使用方式') }}</strong>
+    {# Only fixed code markup is interpolated here; never pass user data to these safe translations. #}
+    <p class="muted small">{{ _('请求头携带 {authorization}。', authorization='<code>Authorization: Bearer &lt;key&gt;</code>')|safe }} {{ _('{read_scope} 仅可读取数据，{write_scope} 允许创建和修改数据。', read_scope='<code>read</code>', write_scope='<code>write</code>')|safe }} {{ _('新建密钥会加密保存，可随时从列表复制；旧版仅保存哈希的密钥需要新建替换后才能复制。') }}</p>
   </div>
 </div>
 
 <section class="card">
   <div class="card-header">
     <div>
-      <h2>有效 API Keys</h2>
-      <p class="muted small">共 {{ tokens|length }} 个有效令牌</p>
+      <h2>{{ _('有效 API Keys') }}</h2>
+      <p class="muted small">{{ _('共 {count} 个有效令牌', count=tokens|length) }}</p>
     </div>
   </div>
   {% if tokens %}
   <div class="table-wrap">
     <table class="data-table">
       <thead>
-        <tr><th>名称</th><th>令牌前缀</th><th>权限</th><th>创建时间</th><th>最近使用</th><th style="width: 190px">操作</th></tr>
+        <tr><th>{{ _('名称') }}</th><th>{{ _('令牌前缀') }}</th><th>{{ _('权限') }}</th><th>{{ _('创建时间') }}</th><th>{{ _('最近使用') }}</th><th style="width: 190px">{{ _('操作') }}</th></tr>
       </thead>
       <tbody>
         {% for token in tokens %}
@@ -46,12 +47,12 @@
             {% for scope in token.scopes %}<span class="badge scope-{{ scope }}">{{ scope }}</span>{% endfor %}
           </td>
           <td class="muted">{{ token.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
-          <td class="muted">{{ token.last_used_at.strftime('%Y-%m-%d %H:%M') if token.last_used_at else '从未使用' }}</td>
+          <td class="muted">{{ token.last_used_at.strftime('%Y-%m-%d %H:%M') if token.last_used_at else _('从未使用') }}</td>
           <td>
             {% if token.secret_encrypted %}
-            <button type="button" class="btn small copy-token-btn" data-id="{{ token.id }}">{{ icon('copy') }} 复制密钥</button>
-            {% else %}<span class="muted small" title="旧密钥仅保存哈希，无法恢复原文，请新建替换">旧密钥不可复制</span>{% endif %}
-            <button type="button" class="btn small danger-ghost revoke-btn" data-id="{{ token.id }}" data-name="{{ token.name }}">撤销</button>
+            <button type="button" class="btn small copy-token-btn" data-id="{{ token.id }}">{{ icon('copy') }} {{ _('复制密钥') }}</button>
+            {% else %}<span class="muted small" title="{{ _('旧密钥仅保存哈希，无法恢复原文，请新建替换') }}">{{ _('旧密钥不可复制') }}</span>{% endif %}
+            <button type="button" class="btn small danger-ghost revoke-btn" data-id="{{ token.id }}" data-name="{{ token.name }}">{{ _('撤销') }}</button>
           </td>
         </tr>
         {% endfor %}
@@ -61,9 +62,9 @@
   {% else %}
   <div class="empty-state">
     {{ icon('key') }}
-    <h3>还没有 API Key</h3>
-    <p class="muted">创建一个 API Key，用于自动化脚本回传测试结果。</p>
-    <button class="btn primary" data-open-dialog="token-create-dialog">{{ icon('plus') }} 创建 API Key</button>
+    <h3>{{ _('还没有 API Key') }}</h3>
+    <p class="muted">{{ _('创建一个 API Key，用于自动化脚本回传测试结果。') }}</p>
+    <button class="btn primary" data-open-dialog="token-create-dialog">{{ icon('plus') }} {{ _('创建 API Key') }}</button>
   </div>
   {% endif %}
 </section>
@@ -71,25 +72,25 @@
 <dialog id="token-create-dialog" class="dialog">
   <form id="token-create-form" class="dialog-form">
     <div class="dialog-header">
-      <h3>创建 API Key</h3>
-      <button type="button" class="icon-btn" data-close-dialog>{{ icon('x') }}</button>
+      <h3>{{ _('创建 API Key') }}</h3>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="{{ _('关闭') }}">{{ icon('x') }}</button>
     </div>
     <div class="dialog-body form-stack">
-      <label class="field"><span>名称 <em>*</em></span>
-        <input name="name" required placeholder="如 Jenkins 定时回传" maxlength="128">
+      <label class="field"><span>{{ _('名称') }} <em>*</em></span>
+        <input name="name" required placeholder="{{ _('如 Jenkins 定时回传') }}" maxlength="128">
       </label>
       <div class="field">
-        <span>权限范围</span>
+        <span>{{ _('权限范围') }}</span>
         <div class="checkbox-row">
-          <label class="check-card"><input type="checkbox" name="scope" value="read" checked><span><strong>read</strong><small class="muted">读取项目、用例与运行</small></span></label>
-          <label class="check-card"><input type="checkbox" name="scope" value="write" checked><span><strong>write</strong><small class="muted">创建、修改与导入数据</small></span></label>
+          <label class="check-card"><input type="checkbox" name="scope" value="read" checked><span><strong>read</strong><small class="muted">{{ _('读取项目、用例与运行') }}</small></span></label>
+          <label class="check-card"><input type="checkbox" name="scope" value="write" checked><span><strong>write</strong><small class="muted">{{ _('创建、修改与导入数据') }}</small></span></label>
         </div>
       </div>
       <div class="form-error" id="token-create-error"></div>
     </div>
     <div class="dialog-footer">
-      <button type="button" class="btn" data-close-dialog>取消</button>
-      <button type="submit" class="btn primary">创建</button>
+      <button type="button" class="btn" data-close-dialog>{{ _('取消') }}</button>
+      <button type="submit" class="btn primary">{{ _('创建') }}</button>
     </div>
   </form>
 </dialog>
@@ -106,7 +107,7 @@
     const form = new FormData(createForm);
     const scopes = form.getAll('scope');
     if (!scopes.length) {
-      errorBox.textContent = '至少选择一个权限范围';
+      errorBox.textContent = TDF.t('至少选择一个权限范围');
       return;
     }
     const submit = createForm.querySelector('[type="submit"]');
@@ -142,9 +143,9 @@
           input.style.opacity = '0';
           document.body.appendChild(input);
           input.select();
-          if (!document.execCommand('copy')) throw new Error('复制失败，请使用支持剪贴板的浏览器');
+          if (!document.execCommand('copy')) throw new Error(TDF.t('复制失败，请使用支持剪贴板的浏览器'));
         }
-        TDF.toast('密钥已复制', 'success');
+        TDF.toast(TDF.t('密钥已复制'), 'success');
       } catch (err) {
         TDF.toast(err.message, 'error');
       } finally {
@@ -157,11 +158,11 @@
 
   document.querySelectorAll('.revoke-btn').forEach((button) => {
     button.addEventListener('click', async () => {
-      const ok = await TDF.confirm(`确定撤销 API Key「${button.dataset.name}」吗？使用该令牌的脚本将立即失去访问权限。`, '撤销 API Key');
+      const ok = await TDF.confirm(TDF.t('确定撤销 API Key「{name}」吗？使用该令牌的脚本将立即失去访问权限。', { name: button.dataset.name }), TDF.t('撤销 API Key'));
       if (!ok) return;
       try {
         await TDF.api(`/api/v1/tokens/${button.dataset.id}`, { method: 'DELETE' });
-        TDF.toast('API Key 已撤销', 'success');
+        TDF.toast(TDF.t('API Key 已撤销'), 'success');
         location.reload();
       } catch (err) {
         TDF.toast(err.message, 'error');

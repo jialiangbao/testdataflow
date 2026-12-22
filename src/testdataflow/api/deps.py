@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..i18n import LocalizedHTTPException as HTTPException
 from ..models import ApiToken, User, utcnow
 from ..security import decode_session_token, hash_api_token
 
@@ -79,6 +80,7 @@ def require_scope(scope: str):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"API token is missing the '{scope}' scope",
+                message="API Key 缺少 {scope} 权限", parameters={"scope": scope},
             )
         return context
 

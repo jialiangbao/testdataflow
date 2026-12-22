@@ -2,30 +2,30 @@
 {% from "_icons.html" import icon %}
 {% block title %}{{ run.name }} · TestDataFlow{% endblock %}
 {% block breadcrumbs %}
-<a href="/">项目</a><span class="crumb-sep">/</span>
+<a href="/">{{ _('项目') }}</a><span class="crumb-sep">/</span>
 <a href="/projects/{{ project.id }}">{{ project.name }}</a><span class="crumb-sep">/</span>
-<a href="/projects/{{ project.id }}/runs">测试运行</a><span class="crumb-sep">/</span>
+<a href="/projects/{{ project.id }}/runs">{{ _('测试运行') }}</a><span class="crumb-sep">/</span>
 <span class="crumb-current">#{{ run.id }}</span>
 {% endblock %}
 {% block topbar_actions %}
-<a class="btn" href="/projects/{{ project.id }}/runs">{{ icon('arrow-left') }} 运行列表</a>
-<button class="btn" data-open-dialog="run-edit-dialog">{{ icon('edit') }} 编辑运行</button>
-<button class="btn danger-ghost" id="delete-run-btn">{{ icon('trash') }} 删除运行</button>
+<a class="btn" href="/projects/{{ project.id }}/runs">{{ icon('arrow-left') }} {{ _('运行列表') }}</a>
+<button class="btn" data-open-dialog="run-edit-dialog">{{ icon('edit') }} {{ _('编辑运行') }}</button>
+<button class="btn danger-ghost" id="delete-run-btn">{{ icon('trash') }} {{ _('删除运行') }}</button>
 {% endblock %}
 {% block content %}
 <section class="run-hero">
   <div>
     <div class="run-hero-title">
       <h1>{{ run.name }}</h1>
-      <span class="badge type">{{ run.run_type }}</span>
-      <span class="badge status-{{ run.status|lower }}">{{ run.status }}</span>
+      <span class="badge type">{{ _(run.run_type) }}</span>
+      <span class="badge status-{{ run.status|lower }}">{{ _(run.status) }}</span>
     </div>
     <div class="meta-line">
-      <span>{{ icon('clock') }} 创建 {{ run.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>
-      {% if run.completed_at %}<span>完成 {{ run.completed_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>{% endif %}
-      <span>共 {{ run.result_count }} 条结果</span>
+      <span>{{ icon('clock') }} {{ _('创建 {time}', time=run.created_at.strftime('%Y-%m-%d %H:%M:%S')) }}</span>
+      {% if run.completed_at %}<span>{{ _('完成 {time}', time=run.completed_at.strftime('%Y-%m-%d %H:%M:%S')) }}</span>{% endif %}
+      <span>{{ _('共 {count} 条结果', count=run.result_count) }}</span>
       {% if run.allure_url %}
-      <a class="link-inline" href="{{ run.allure_url }}" target="_blank" rel="noopener">{{ icon('external') }} Allure 报告</a>
+      <a class="link-inline" href="{{ run.allure_url }}" target="_blank" rel="noopener">{{ icon('external') }} {{ _('Allure 报告') }}</a>
       {% endif %}
     </div>
   </div>
@@ -34,30 +34,30 @@
 <div class="stat-grid">
   <div class="stat-card">
     <div class="stat-icon tint-indigo">{{ icon('list') }}</div>
-    <div class="stat-body"><div class="stat-label">结果总数</div><div class="stat-value">{{ summary.total }}</div></div>
+    <div class="stat-body"><div class="stat-label">{{ _('结果总数') }}</div><div class="stat-value">{{ summary.total }}</div></div>
   </div>
   <div class="stat-card">
     <div class="stat-icon tint-emerald">{{ icon('check-circle') }}</div>
-    <div class="stat-body"><div class="stat-label">通过</div><div class="stat-value text-pass">{{ summary.passed }}</div></div>
+    <div class="stat-body"><div class="stat-label">{{ _('通过') }}</div><div class="stat-value text-pass">{{ summary.passed }}</div></div>
   </div>
   <div class="stat-card">
     <div class="stat-icon tint-red">{{ icon('x-circle') }}</div>
-    <div class="stat-body"><div class="stat-label">失败</div><div class="stat-value text-fail">{{ summary.failed }}</div></div>
+    <div class="stat-body"><div class="stat-label">{{ _('失败') }}</div><div class="stat-value text-fail">{{ summary.failed }}</div></div>
   </div>
   <div class="stat-card">
     <div class="stat-icon tint-amber">{{ icon('alert') }}</div>
-    <div class="stat-body"><div class="stat-label">错误</div><div class="stat-value text-error">{{ summary.error }}</div></div>
+    <div class="stat-body"><div class="stat-label">{{ _('错误') }}</div><div class="stat-value text-error">{{ summary.error }}</div></div>
   </div>
   <div class="stat-card">
     <div class="stat-icon tint-slate">{{ icon('skip') }}</div>
-    <div class="stat-body"><div class="stat-label">跳过</div><div class="stat-value">{{ summary.skipped }}</div></div>
+    <div class="stat-body"><div class="stat-label">{{ _('跳过') }}</div><div class="stat-value">{{ summary.skipped }}</div></div>
   </div>
   <div class="stat-card">
     <div class="stat-icon tint-sky">{{ icon('play') }}</div>
     <div class="stat-body">
-      <div class="stat-label">通过率</div>
+      <div class="stat-label">{{ _('通过率') }}</div>
       <div class="stat-value">{{ summary.pass_rate }}%</div>
-      <div class="stat-sub">{{ summary.passed }}/{{ summary.total - summary.skipped }} 通过{% if summary.skipped %} · 跳过 {{ summary.skipped }} 条不计入{% endif %}</div>
+      <div class="stat-sub">{% if summary.skipped %}{{ _('{passed}/{total} 通过 · 跳过 {skipped} 条不计入', passed=summary.passed, total=summary.total - summary.skipped, skipped=summary.skipped) }}{% else %}{{ _('{passed}/{total} 通过', passed=summary.passed, total=summary.total - summary.skipped) }}{% endif %}</div>
       <div class="progress"><span style="width: {{ summary.pass_rate }}%"></span></div>
     </div>
   </div>
@@ -67,20 +67,20 @@
   <section class="card results-card">
     <div class="card-header">
       <div>
-        <h2>结果明细</h2>
-        <p class="muted small">按状态筛选或搜索用例名称</p>
+        <h2>{{ _('结果明细') }}</h2>
+        <p class="muted small">{{ _('按状态筛选或搜索用例名称') }}</p>
       </div>
       <form class="search-box" method="get" action="/runs/{{ run.id }}">
         {% if filter_status %}<input type="hidden" name="status" value="{{ filter_status }}">{% endif %}
         {{ icon('search') }}
-        <input name="q" value="{{ filter_q }}" placeholder="搜索名称、类或节点 ID">
+        <input name="q" value="{{ filter_q }}" placeholder="{{ _('搜索名称、类或节点 ID') }}">
       </form>
     </div>
 
     <div class="status-tabs">
       {% for key, label in [('all', '全部'), ('passed', '通过'), ('failed', '失败'), ('error', '错误'), ('skipped', '跳过')] %}
       <a class="status-tab {% if (filter_status or 'all') == key %}active{% endif %}" href="{{ status_urls[key] }}">
-        {{ label }} <span class="tab-count">{{ status_counts[key] }}</span>
+        {{ _(label) }} <span class="tab-count">{{ status_counts[key] }}</span>
       </a>
       {% endfor %}
     </div>
@@ -89,12 +89,12 @@
     <div class="table-wrap">
       <table class="data-table results-table">
         <thead>
-          <tr><th style="width: 92px">状态</th><th>用例</th><th style="width: 96px">耗时</th><th>信息</th></tr>
+          <tr><th style="width: 92px">{{ _('状态') }}</th><th>{{ _('用例') }}</th><th style="width: 96px">{{ _('耗时') }}</th><th>{{ _('信息') }}</th></tr>
         </thead>
         <tbody>
           {% for result in results %}
           <tr>
-            <td><span class="badge status-{{ result.status }}">{{ result.status }}</span></td>
+            <td><span class="badge status-{{ result.status }}">{{ _(result.status) }}</span></td>
             <td>
               <div class="result-name">{{ result.name }}</div>
               <div class="muted small mono">{{ result.class_name or '—' }}</div>
@@ -105,11 +105,11 @@
               {% if result.message %}<div class="result-message {% if result.status in ['passed', 'skipped'] %}is-muted{% endif %}">{{ result.message }}</div>{% endif %}
               {% if result.content or result.system_err or result.system_out %}
               <details class="result-details">
-                <summary>查看详情</summary>
-                {% if result.message %}<div class="detail-label">message</div><pre class="detail-block">{{ result.message }}</pre>{% endif %}
-                {% if result.content %}<div class="detail-label">堆栈 / 结果</div><pre class="detail-block">{{ result.content }}</pre>{% endif %}
-                {% if result.system_err %}<div class="detail-label">system-err</div><pre class="detail-block">{{ result.system_err }}</pre>{% endif %}
-                {% if result.system_out %}<div class="detail-label">system-out</div><pre class="detail-block">{{ result.system_out }}</pre>{% endif %}
+                <summary>{{ _('查看详情') }}</summary>
+                {% if result.message %}<div class="detail-label">{{ _('消息') }}</div><pre class="detail-block">{{ result.message }}</pre>{% endif %}
+                {% if result.content %}<div class="detail-label">{{ _('堆栈 / 结果') }}</div><pre class="detail-block">{{ result.content }}</pre>{% endif %}
+                {% if result.system_err %}<div class="detail-label">{{ _('标准错误') }}</div><pre class="detail-block">{{ result.system_err }}</pre>{% endif %}
+                {% if result.system_out %}<div class="detail-label">{{ _('标准输出') }}</div><pre class="detail-block">{{ result.system_out }}</pre>{% endif %}
               </details>
               {% endif %}
             </td>
@@ -120,36 +120,36 @@
     </div>
     {% if pages > 1 %}
     <div class="pagination">
-      {% if prev_url %}<a class="btn small" href="{{ prev_url }}">{{ icon('chevron-left') }} 上一页</a>{% else %}<span></span>{% endif %}
-      <span class="muted small">第 {{ page }} / {{ pages }} 页 · 共 {{ total }} 条</span>
-      {% if next_url %}<a class="btn small" href="{{ next_url }}">下一页 {{ icon('chevron-right') }}</a>{% else %}<span></span>{% endif %}
+      {% if prev_url %}<a class="btn small" href="{{ prev_url }}">{{ icon('chevron-left') }} {{ _('上一页') }}</a>{% else %}<span></span>{% endif %}
+      <span class="muted small">{{ _('第 {page} / {pages} 页 · 共 {total} 条', page=page, pages=pages, total=total) }}</span>
+      {% if next_url %}<a class="btn small" href="{{ next_url }}">{{ _('下一页') }} {{ icon('chevron-right') }}</a>{% else %}<span></span>{% endif %}
     </div>
     {% endif %}
     {% else %}
     <div class="empty-state">
       {{ icon('search') }}
-      <h3>没有匹配的结果</h3>
-      <p class="muted">调整筛选条件后重试。</p>
-      <a class="btn" href="/runs/{{ run.id }}">清空筛选</a>
+      <h3>{{ _('没有匹配的结果') }}</h3>
+      <p class="muted">{{ _('调整筛选条件后重试。') }}</p>
+      <a class="btn" href="/runs/{{ run.id }}">{{ _('清空筛选') }}</a>
     </div>
     {% endif %}
   </section>
 
   <aside class="side-column">
     <section class="card">
-      <div class="card-header"><h2>运行信息</h2></div>
+      <div class="card-header"><h2>{{ _('运行信息') }}</h2></div>
       <dl class="info-list">
-        <dt>类型</dt><dd>{{ run.run_type }}</dd>
-        <dt>状态</dt><dd><span class="badge status-{{ run.status|lower }}">{{ run.status }}</span></dd>
-        <dt>总耗时</dt><dd>{{ '%.1f'|format(summary.duration_ms / 1000) }} s</dd>
-        <dt>Allure 链接</dt>
+        <dt>{{ _('类型') }}</dt><dd>{{ _(run.run_type) }}</dd>
+        <dt>{{ _('状态') }}</dt><dd><span class="badge status-{{ run.status|lower }}">{{ _(run.status) }}</span></dd>
+        <dt>{{ _('总耗时') }}</dt><dd>{{ '%.1f'|format(summary.duration_ms / 1000) }} s</dd>
+        <dt>{{ _('Allure 链接') }}</dt>
         <dd>
-          {% if run.allure_url %}<a class="link-inline" href="{{ run.allure_url }}" target="_blank" rel="noopener">{{ icon('external') }} 打开报告</a>
-          {% else %}<span class="muted">未设置</span>{% endif %}
+          {% if run.allure_url %}<a class="link-inline" href="{{ run.allure_url }}" target="_blank" rel="noopener">{{ icon('external') }} {{ _('打开报告') }}</a>
+          {% else %}<span class="muted">{{ _('未设置') }}</span>{% endif %}
         </dd>
-        <dt>备注</dt><dd class="pre-line">{{ run.note or '—' }}</dd>
+        <dt>{{ _('备注') }}</dt><dd class="pre-line">{{ run.note or '—' }}</dd>
         {% if run.metadata %}
-        <dt>扩展元数据</dt>
+        <dt>{{ _('扩展元数据') }}</dt>
         <dd>
           {% for key, value in run.metadata.items() %}
           <div class="kv-line"><span class="muted">{{ key }}</span><span class="mono">{{ value }}</span></div>
@@ -161,8 +161,8 @@
 
     <section class="card selected-cases-card">
       <div class="card-header">
-        <div><h2>已选择用例</h2><p class="muted small">创建运行时保存的用例快照</p></div>
-        <span class="badge type">{{ selected_case_count }} 条</span>
+        <div><h2>{{ _('已选择用例') }}</h2><p class="muted small">{{ _('创建运行时保存的用例快照') }}</p></div>
+        <span class="badge type">{{ _('{count} 条', count=selected_case_count) }}</span>
       </div>
       {% if selected_cases %}
       <div class="selected-case-list">
@@ -173,15 +173,15 @@
         </a>
         {% endfor %}
       </div>
-      {% if selected_case_count > 30 %}<p class="muted small selected-case-more">还有 {{ selected_case_count - 30 }} 条用例，请到用例库查看。</p>{% endif %}
+      {% if selected_case_count > 30 %}<p class="muted small selected-case-more">{{ _('还有 {count} 条用例，请到用例库查看。', count=selected_case_count - 30) }}</p>{% endif %}
       {% else %}
-      <div class="empty-inline"><p class="muted small">此运行未选择用例。</p></div>
+      <div class="empty-inline"><p class="muted small">{{ _('此运行未选择用例。') }}</p></div>
       {% endif %}
     </section>
 
     {% if by_class %}
     <section class="card">
-      <div class="card-header"><h2>按类分布</h2></div>
+      <div class="card-header"><h2>{{ _('按类分布') }}</h2></div>
       <div class="class-breakdown">
         {% for item in by_class %}
         <div class="class-row">
@@ -206,24 +206,24 @@
 <dialog id="run-edit-dialog" class="dialog">
   <form id="run-edit-form" class="dialog-form">
     <div class="dialog-header">
-      <h3>编辑测试运行</h3>
-      <button type="button" class="icon-btn" data-close-dialog>{{ icon('x') }}</button>
+      <h3>{{ _('编辑测试运行') }}</h3>
+      <button type="button" class="icon-btn" aria-label="{{ _('关闭') }}" data-close-dialog>{{ icon('x') }}</button>
     </div>
     <div class="dialog-body form-stack">
-      <label class="field"><span>运行名称 <em>*</em></span>
+      <label class="field"><span>{{ _('运行名称') }} <em>*</em></span>
         <input name="name" required value="{{ run.name }}">
       </label>
-      <label class="field"><span>Allure 报告链接</span>
+      <label class="field"><span>{{ _('Allure 报告链接') }}</span>
         <input name="allure_url" type="url" value="{{ run.allure_url or '' }}" placeholder="https://...">
       </label>
-      <label class="field"><span>备注</span>
+      <label class="field"><span>{{ _('备注') }}</span>
         <textarea name="note" rows="3">{{ run.note or '' }}</textarea>
       </label>
       <div class="form-error" id="run-edit-error"></div>
     </div>
     <div class="dialog-footer">
-      <button type="button" class="btn" data-close-dialog>取消</button>
-      <button type="submit" class="btn primary">保存修改</button>
+      <button type="button" class="btn" data-close-dialog>{{ _('取消') }}</button>
+      <button type="submit" class="btn primary">{{ _('保存修改') }}</button>
     </div>
   </form>
 </dialog>
@@ -248,7 +248,7 @@
           note: editForm.elements.note.value.trim() || null,
         },
       });
-      TDF.toast('测试运行已更新', 'success');
+      TDF.toast(TDF.t('测试运行已更新'), 'success');
       location.reload();
     } catch (err) {
       errorBox.textContent = err.message;
@@ -256,11 +256,11 @@
   });
 
   document.getElementById('delete-run-btn').addEventListener('click', async () => {
-    const ok = await TDF.confirm(`确定删除测试运行「${runName}」及其全部结果吗？`, '删除测试运行');
+    const ok = await TDF.confirm(TDF.t('确定删除测试运行「{name}」及其全部结果吗？', {name: runName}), TDF.t('删除测试运行'));
     if (!ok) return;
     try {
       await TDF.api(`/api/v1/runs/${runId}`, { method: 'DELETE' });
-      TDF.toast('测试运行已删除', 'success');
+      TDF.toast(TDF.t('测试运行已删除'), 'success');
       location.href = `/projects/${projectId}/runs`;
     } catch (err) {
       TDF.toast(err.message, 'error');

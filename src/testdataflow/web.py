@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlencode
@@ -14,12 +15,16 @@ from sqlalchemy.orm import Session
 from .api import projects as projects_api
 from .api.deps import get_db, resolve_auth
 from .api.runs import _run_out
+from .i18n import template_context
 from .models import ApiToken, Case, Folder, Project, TestResult, TestRun
 from .services.cases import serialize_case
 from .services.ingest import compute_pass_rate, summarize_run
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
-templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR), context_processors=[template_context])
+templates.env.globals["asset_version"] = hashlib.sha256(
+    b"".join((TEMPLATES_DIR.parent / "static" / name).read_bytes() for name in ("app.js", "style.css"))
+).hexdigest()[:12]
 
 router = APIRouter(include_in_schema=False)
 

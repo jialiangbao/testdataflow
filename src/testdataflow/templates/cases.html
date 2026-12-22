@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}用例库 · {{ project.name }} · TestDataFlow{% endblock %}
+{% block title %}{{ _('用例库') }} · {{ project.name }} · TestDataFlow{% endblock %}
 {% block breadcrumbs %}
-<a href="/">项目</a><span class="crumb-sep">/</span>
+<a href="/">{{ _('项目') }}</a><span class="crumb-sep">/</span>
 <a href="/projects/{{ project.id }}">{{ project.name }}</a><span class="crumb-sep">/</span>
-<span class="crumb-current">用例库</span>
+<span class="crumb-current">{{ _('用例库') }}</span>
 {% endblock %}
 
 {% macro render_tree(nodes, depth=0) %}
@@ -13,14 +13,14 @@
   <div class="folder-node" data-folder-path="{{ node.path }}" data-folder-id="{{ node.id }}">
     <div class="folder-row" style="--depth: {{ depth }}">
       {% if node.children %}
-      <button type="button" class="folder-toggle" data-folder-toggle aria-expanded="{{ 'true' if expanded else 'false' }}" aria-controls="folder-children-{{ node.id }}" aria-label="展开或收起 {{ node.name }}">{{ icon('chevron-right') }}</button>
+      <button type="button" class="folder-toggle" data-folder-toggle aria-expanded="{{ 'true' if expanded else 'false' }}" aria-controls="folder-children-{{ node.id }}" aria-label="{{ _('展开或收起 {name}', name=node.name) }}">{{ icon('chevron-right') }}</button>
       {% else %}<span class="folder-toggle-spacer"></span>{% endif %}
       <a class="tree-item {% if active_folder == node.path %}active{% endif %}" title="{{ node.path }}" href="{{ folder_url(node.path) }}">
         {{ icon('folder') }}<span class="tree-name">{{ node.name }}</span><span class="tree-count">{{ node.total_count }}</span>
       </a>
       <div class="folder-actions">
-        <button type="button" class="icon-btn" data-add-folder="{{ node.id }}" title="添加子模块" aria-label="在 {{ node.name }} 下添加子模块">{{ icon('plus') }}</button>
-        <button type="button" class="icon-btn danger-hover" data-delete-folder="{{ node.id }}" data-path="{{ node.path }}" title="删除模块" aria-label="删除模块 {{ node.name }}">{{ icon('trash') }}</button>
+        <button type="button" class="icon-btn" data-add-folder="{{ node.id }}" title="{{ _('添加子模块') }}" aria-label="{{ _('在 {name} 下添加子模块', name=node.name) }}">{{ icon('plus') }}</button>
+        <button type="button" class="icon-btn danger-hover" data-delete-folder="{{ node.id }}" data-path="{{ node.path }}" title="{{ _('删除模块') }}" aria-label="{{ _('删除模块 {name}', name=node.name) }}">{{ icon('trash') }}</button>
       </div>
     </div>
     {% if node.children %}<div id="folder-children-{{ node.id }}" data-folder-children {% if not expanded %}hidden{% endif %}>{{ render_tree(node.children, depth + 1) }}</div>{% endif %}
@@ -31,14 +31,14 @@
 {% block content %}
 <div class="repo-layout">
   <aside class="tree-pane">
-    <div class="tree-header"><div class="pane-title">{{ icon('folder') }} 模块</div><button type="button" class="icon-btn" data-add-folder="" title="新建模块" aria-label="新建模块">{{ icon('plus') }}</button></div>
+    <div class="tree-header"><div class="pane-title">{{ icon('folder') }} {{ _('模块') }}</div><button type="button" class="icon-btn" data-add-folder="" title="{{ _('新建模块') }}" aria-label="{{ _('新建模块') }}">{{ icon('plus') }}</button></div>
     <nav class="tree-nav">
       <a class="tree-item {% if not active_folder %}active{% endif %}" style="--depth: 0" href="{{ folder_url(none) }}">
-        {{ icon('list') }}<span class="tree-name">全部用例</span><span class="tree-count">{{ total_all }}</span>
+        {{ icon('list') }}<span class="tree-name">{{ _('全部用例') }}</span><span class="tree-count">{{ total_all }}</span>
       </a>
       {{ render_tree(folder_tree) }}
       <a class="tree-item {% if active_folder == '__none__' %}active{% endif %}" style="--depth: 0" href="{{ folder_url('__none__') }}">
-        {{ icon('file') }}<span class="tree-name">未分配模块</span><span class="tree-count">{{ unfiled_count }}</span>
+        {{ icon('file') }}<span class="tree-name">{{ _('未分配模块') }}</span><span class="tree-count">{{ unfiled_count }}</span>
       </a>
     </nav>
   </aside>
@@ -46,10 +46,11 @@
   <section class="list-pane">
     <div class="list-head">
       <div>
-        <h1>{{ active_folder_label or '用例库' }}</h1>
-        <p class="muted small">共 {{ total }} 条用例{% if active_folder_label %} · 当前模块：{{ active_folder_label }}{% endif %}</p>
+        {% set module_label = _('未分配模块') if active_folder == '__none__' else active_folder_label %}
+        <h1>{{ module_label or _('用例库') }}</h1>
+        <p class="muted small">{% if module_label %}{{ _('共 {count} 条用例 · 当前模块：{module}', count=total, module=module_label) }}{% else %}{{ _('共 {count} 条用例', count=total) }}{% endif %}</p>
       </div>
-      <button type="button" class="btn primary" id="new-case-btn">{{ icon('plus') }} 新建用例</button>
+      <button type="button" class="btn primary" id="new-case-btn">{{ icon('plus') }} {{ _('新建用例') }}</button>
     </div>
 
     <form class="filters-bar" method="get" action="/projects/{{ project.id }}/cases">
@@ -57,22 +58,22 @@
       {% if active_folder %}<input type="hidden" name="folder" value="{{ active_folder }}">{% endif %}
       <div class="search-box grow">
         {{ icon('search') }}
-        <input name="q" value="{{ filter_q }}" placeholder="搜索用例名称、标识或类名">
+        <input name="q" value="{{ filter_q }}" placeholder="{{ _('搜索用例名称、标识或类名') }}">
       </div>
       <select name="tag" onchange="this.form.submit()">
-        <option value="">全部标签</option>
+        <option value="">{{ _('全部标签') }}</option>
         {% for item in all_tags %}
         <option value="{{ item }}" {% if filter_tag == item %}selected{% endif %}>{{ item }}</option>
         {% endfor %}
       </select>
-      <select name="automated" aria-label="筛选执行类型" onchange="this.form.submit()">
-        <option value="">全部执行类型</option>
-        <option value="true" {% if filter_automated == 'true' %}selected{% endif %}>自动化</option>
-        <option value="false" {% if filter_automated == 'false' %}selected{% endif %}>手工</option>
+      <select name="automated" aria-label="{{ _('筛选执行类型') }}" onchange="this.form.submit()">
+        <option value="">{{ _('全部执行类型') }}</option>
+        <option value="true" {% if filter_automated == 'true' %}selected{% endif %}>{{ _('自动化') }}</option>
+        <option value="false" {% if filter_automated == 'false' %}selected{% endif %}>{{ _('手工') }}</option>
       </select>
-      <button type="submit" class="btn">筛选</button>
+      <button type="submit" class="btn">{{ _('筛选') }}</button>
       {% if filter_q or filter_tag or filter_automated %}
-      <a class="btn ghost" href="/projects/{{ project.id }}/cases?page_size={{ page_size }}{% if active_folder %}&folder={{ active_folder|urlencode }}{% endif %}">清空</a>
+      <a class="btn ghost" href="/projects/{{ project.id }}/cases?page_size={{ page_size }}{% if active_folder %}&folder={{ active_folder|urlencode }}{% endif %}">{{ _('清空') }}</a>
       {% endif %}
     </form>
 
@@ -84,8 +85,8 @@
           <div class="case-row-sub"><span class="id-chip">#{{ case.id }}</span><span class="mono">{{ case.identifier }}</span></div>
         </div>
         <div class="case-row-meta">
-          {% if case.automated %}<span class="badge auto">自动化</span>{% endif %}
-          {% if case.priority %}<span class="badge priority-{{ case.priority }}">{{ {'high': '高优先级', 'medium': '中优先级', 'low': '低优先级'}.get(case.priority, case.priority) }}</span>{% endif %}
+          {% if case.automated %}<span class="badge auto">{{ _('自动化') }}</span>{% endif %}
+          {% if case.priority %}<span class="badge priority-{{ case.priority }}">{{ {'high': _('高优先级'), 'medium': _('中优先级'), 'low': _('低优先级')}.get(case.priority, case.priority) }}</span>{% endif %}
           {% if case.folder_path %}<span class="folder-chip">{{ icon('folder') }} {{ case.folder_path }}</span>{% endif %}
           {% for tag in case.tags %}<span class="tag">{{ tag }}</span>{% endfor %}
           <span class="muted small">{{ case.updated_at.strftime('%m-%d %H:%M') }}</span>
@@ -94,41 +95,41 @@
       {% else %}
       <div class="empty-state">
         {{ icon('file') }}
-        <h3>没有找到用例</h3>
-        <p class="muted">调整筛选条件，或者创建一条新用例。</p>
-        <button type="button" class="btn primary" id="empty-new-case-btn">{{ icon('plus') }} 新建用例</button>
+        <h3>{{ _('没有找到用例') }}</h3>
+        <p class="muted">{{ _('调整筛选条件，或者创建一条新用例。') }}</p>
+        <button type="button" class="btn primary" id="empty-new-case-btn">{{ icon('plus') }} {{ _('新建用例') }}</button>
       </div>
       {% endfor %}
     </div>
 
     <div class="pagination">
-      {% if prev_url %}<a class="btn small" href="{{ prev_url }}">{{ icon('chevron-left') }} 上一页</a>{% else %}<span></span>{% endif %}
+      {% if prev_url %}<a class="btn small" href="{{ prev_url }}">{{ icon('chevron-left') }} {{ _('上一页') }}</a>{% else %}<span></span>{% endif %}
       <div class="pagination-info">
-        <span class="muted small">第 {{ page }} / {{ pages }} 页</span>
+        <span class="muted small">{{ _('第 {page} / {pages} 页', page=page, pages=pages) }}</span>
         <form method="get" class="page-size-form" action="/projects/{{ project.id }}/cases">
           {% for key, value in base_params.items() %}{% if key != 'page_size' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
-          <label class="page-size-label">每页
-            <select name="page_size" aria-label="每页条数" onchange="this.form.submit()">
+          <label class="page-size-label">{{ _('每页条数') }}
+            <select name="page_size" aria-label="{{ _('每页条数') }}" onchange="this.form.submit()">
               {% for size in [10, 20, 30, 50, 100] %}<option value="{{ size }}" {% if page_size == size %}selected{% endif %}>{{ size }}</option>{% endfor %}
-            </select>条
+            </select>
           </label>
         </form>
       </div>
-      {% if next_url %}<a class="btn small" href="{{ next_url }}">下一页 {{ icon('chevron-right') }}</a>{% else %}<span></span>{% endif %}
+      {% if next_url %}<a class="btn small" href="{{ next_url }}">{{ _('下一页') }} {{ icon('chevron-right') }}</a>{% else %}<span></span>{% endif %}
     </div>
   </section>
 </div>
 
 <dialog id="folder-create-dialog" class="dialog">
   <form id="folder-create-form" class="dialog-form">
-    <div class="dialog-header"><h3>新建模块</h3><button type="button" class="icon-btn" data-close-dialog aria-label="关闭新建模块">{{ icon('x') }}</button></div>
+    <div class="dialog-header"><h3>{{ _('新建模块') }}</h3><button type="button" class="icon-btn" data-close-dialog aria-label="{{ _('关闭新建模块') }}">{{ icon('x') }}</button></div>
     <div class="dialog-body form-stack">
-      <label class="field"><span>上级模块</span><select name="parent_id" id="folder-parent"></select></label>
-      <label class="field"><span>模块名称 <em>*</em></span><input name="name" required maxlength="255" placeholder="如 Events"></label>
-      <p class="muted small">可创建顶层模块，也可以在已有模块下添加子模块。</p>
+      <label class="field"><span>{{ _('上级模块') }}</span><select name="parent_id" id="folder-parent"></select></label>
+      <label class="field"><span>{{ _('模块名称') }} <em>*</em></span><input name="name" required maxlength="255" placeholder="{{ _('如 Events') }}"></label>
+      <p class="muted small">{{ _('可创建顶层模块，也可以在已有模块下添加子模块。') }}</p>
       <div class="form-error" id="folder-create-error"></div>
     </div>
-    <div class="dialog-footer"><button type="button" class="btn" data-close-dialog>取消</button><button type="submit" class="btn primary">创建</button></div>
+    <div class="dialog-footer"><button type="button" class="btn" data-close-dialog>{{ _('取消') }}</button><button type="submit" class="btn primary">{{ _('创建') }}</button></div>
   </form>
 </dialog>
 
@@ -136,52 +137,52 @@
     <div class="detail-editor" id="detail-editor">
       <div class="detail-top">
         <div class="detail-top-info">
-          <div class="detail-kicker" id="case-kicker">用例详情</div>
-          <h2 id="case-title">用例详情</h2>
+          <div class="detail-kicker" id="case-kicker">{{ _('用例详情') }}</div>
+          <h2 id="case-title">{{ _('用例详情') }}</h2>
         </div>
         <div class="detail-top-actions">
-          <button type="button" class="icon-btn" id="case-close-btn" title="关闭" aria-label="关闭用例抽屉">{{ icon('x') }}</button>
+          <button type="button" class="icon-btn" id="case-close-btn" title="{{ _('关闭') }}" aria-label="{{ _('关闭用例抽屉') }}">{{ icon('x') }}</button>
         </div>
       </div>
 
       <form id="case-form" class="case-form" onsubmit="return false;">
         <section class="form-section">
-          <div class="section-title">基本信息</div>
+          <div class="section-title">{{ _('基本信息') }}</div>
           <div class="form-grid two">
-            <label class="field span-2"><span>用例名称 <em>*</em></span>
-              <input id="case-name" placeholder="用例标题" required>
+            <label class="field span-2"><span>{{ _('用例名称') }} <em>*</em></span>
+              <input id="case-name" placeholder="{{ _('用例标题') }}" required>
             </label>
-            <label class="field span-2"><span>执行类型</span>
+            <label class="field span-2"><span>{{ _('执行类型') }}</span>
               <select id="case-automated">
-                <option value="false">手工</option>
-                <option value="true">自动化</option>
+                <option value="false">{{ _('手工') }}</option>
+                <option value="true">{{ _('自动化') }}</option>
               </select>
             </label>
-            <label class="field"><span>标识（identifier）</span>
-              <input id="case-identifier" placeholder="默认 类名::名称">
+            <label class="field"><span>{{ _('标识（identifier）') }}</span>
+              <input id="case-identifier" placeholder="{{ _('默认 类名::名称') }}">
             </label>
-            <label class="field"><span>类名</span>
-              <input id="case-class" placeholder="如 EventsTest">
+            <label class="field"><span>{{ _('类名') }}</span>
+              <input id="case-class" placeholder="{{ _('如 EventsTest') }}">
             </label>
-            <label class="field span-2"><span>所属模块</span>
+            <label class="field span-2"><span>{{ _('所属模块') }}</span>
               <select id="case-folder">
-                <option value="">未分配模块</option>
+                <option value="">{{ _('未分配模块') }}</option>
                 {% for path in folder_paths %}<option value="{{ path }}">{{ path }}</option>{% endfor %}
               </select>
             </label>
-            <p class="muted small span-2">模块即左侧模块树，在这里选择所属模块；新增模块请使用左侧的「+」。</p>
-            <label class="field"><span>优先级</span>
+            <p class="muted small span-2">{{ _('模块即左侧模块树，在这里选择所属模块；新增模块请使用左侧的「+」。') }}</p>
+            <label class="field"><span>{{ _('优先级') }}</span>
               <select id="case-priority">
-                <option value="">未设置</option>
-                <option value="high">高</option>
-                <option value="medium">中</option>
-                <option value="low">低</option>
+                <option value="">{{ _('未设置') }}</option>
+                <option value="high">{{ _('高') }}</option>
+                <option value="medium">{{ _('中') }}</option>
+                <option value="low">{{ _('低') }}</option>
               </select>
             </label>
-            <label class="field"><span>来源</span>
+            <label class="field"><span>{{ _('来源') }}</span>
               <select id="case-source">
-                <option value="manual">manual</option>
-                <option value="automated">automated</option>
+                <option value="manual">{{ _('手工') }}</option>
+                <option value="automated">{{ _('自动化') }}</option>
                 <option value="junit">junit</option>
                 <option value="api">api</option>
               </select>
@@ -190,35 +191,35 @@
         </section>
 
         <section class="form-section">
-          <div class="section-title">分类标签</div>
-          <label class="field"><span>标签</span>
-            <input id="case-tags" placeholder="如 smoke,regression" aria-describedby="case-tags-help">
+          <div class="section-title">{{ _('分类标签') }}</div>
+          <label class="field"><span>{{ _('标签') }}</span>
+            <input id="case-tags" placeholder="{{ _('如 smoke,regression') }}" aria-describedby="case-tags-help">
           </label>
-          <p class="muted small" id="case-tags-help">多个标签用逗号分隔，仅用于分类和筛选，不影响执行类型。</p>
+          <p class="muted small" id="case-tags-help">{{ _('多个标签用逗号分隔，仅用于分类和筛选，不影响执行类型。') }}</p>
         </section>
 
         <section class="form-section">
-          <div class="section-title">描述与前置条件</div>
+          <div class="section-title">{{ _('描述与前置条件') }}</div>
           <div class="form-stack">
-            <label class="field"><span>描述</span><textarea id="case-description" rows="3" placeholder="用例说明"></textarea></label>
-            <label class="field"><span>前置条件</span><textarea id="case-preconditions" rows="2" placeholder="执行前需要满足的条件"></textarea></label>
+            <label class="field"><span>{{ _('描述') }}</span><textarea id="case-description" rows="3" placeholder="{{ _('用例说明') }}"></textarea></label>
+            <label class="field"><span>{{ _('前置条件') }}</span><textarea id="case-preconditions" rows="2" placeholder="{{ _('执行前需要满足的条件') }}"></textarea></label>
           </div>
         </section>
 
         <section class="form-section">
           <div class="section-head">
-            <div class="section-title">步骤与预期结果</div>
-            <button type="button" class="btn small" id="add-step-btn">{{ icon('plus') }} 添加步骤</button>
+            <div class="section-title">{{ _('步骤与预期结果') }}</div>
+            <button type="button" class="btn small" id="add-step-btn">{{ icon('plus') }} {{ _('添加步骤') }}</button>
           </div>
           <div id="steps-list" class="steps-list"></div>
-          <div id="steps-empty" class="steps-empty muted">还没有步骤，点击「添加步骤」创建。</div>
+          <div id="steps-empty" class="steps-empty muted">{{ _('还没有步骤，点击「添加步骤」创建。') }}</div>
         </section>
       </form>
       <div class="case-drawer-footer">
-        <button type="button" class="btn danger-ghost" id="case-delete-btn">{{ icon('trash') }} 删除</button>
+        <button type="button" class="btn danger-ghost" id="case-delete-btn">{{ icon('trash') }} {{ _('删除') }}</button>
         <div class="case-drawer-actions">
-          <button type="button" class="btn" id="case-cancel-btn">取消</button>
-          <button type="button" class="btn primary" id="case-save-btn">{{ icon('save') }} 保存</button>
+          <button type="button" class="btn" id="case-cancel-btn">{{ _('取消') }}</button>
+          <button type="button" class="btn primary" id="case-save-btn">{{ icon('save') }} {{ _('保存') }}</button>
         </div>
       </div>
     </div>
@@ -276,7 +277,7 @@
         form.reset();
         el('folder-create-error').textContent = '';
         const parent = el('folder-parent');
-        parent.replaceChildren(new Option('无（顶层模块）', ''));
+        parent.replaceChildren(new Option(TDF.t('无（顶层模块）'), ''));
         document.querySelectorAll('[data-folder-path]').forEach((node) => {
           parent.add(new Option(node.dataset.folderPath, node.dataset.folderId));
         });
@@ -291,7 +292,7 @@
         folderBusy = true;
         const path = button.dataset.path;
         try {
-          const ok = await TDF.confirm(`确定删除模块「${path}」及其全部子模块吗？其中的用例不会删除，将移到「未分配模块」。`, '删除模块');
+          const ok = await TDF.confirm(TDF.t('确定删除模块「{path}」及其全部子模块吗？其中的用例不会删除，将移到「未分配模块」。', { path }), TDF.t('删除模块'));
           if (!ok) return;
           await TDF.api(`/api/v1/projects/${projectId}/folders/${button.dataset.deleteFolder}`, { method: 'DELETE' });
           const params = new URLSearchParams(location.search);
@@ -307,7 +308,7 @@
           }
           rememberFolders();
           await refreshRepository();
-          TDF.toast('模块已删除，用例已保留', 'success');
+          TDF.toast(TDF.t('模块已删除，用例已保留'), 'success');
         } catch (err) {
           TDF.toast(err.message, 'error');
         } finally {
@@ -337,7 +338,7 @@
       }
       el('folder-create-dialog').close();
       await refreshRepository();
-      TDF.toast('模块已创建', 'success');
+      TDF.toast(TDF.t('模块已创建'), 'success');
     } catch (err) {
       el('folder-create-error').textContent = err.message;
     } finally {
@@ -373,7 +374,7 @@
     if (saving || confirmingClose) return;
     if (hasChanges()) {
       confirmingClose = true;
-      const discard = await TDF.confirm('有未保存的修改，确定放弃修改并关闭吗？', '未保存的修改');
+      const discard = await TDF.confirm(TDF.t('有未保存的修改，确定放弃修改并关闭吗？'), TDF.t('未保存的修改'));
       confirmingClose = false;
       if (!discard) return;
     }
@@ -412,17 +413,17 @@
       <div class="step-row" data-index="${index}">
         <div class="step-number">${index + 1}</div>
         <div class="step-fields">
-          <label class="field"><span>操作步骤</span>
-            <textarea rows="2" data-step-field="action" placeholder="描述操作">${esc(step.action)}</textarea>
+          <label class="field"><span>${esc(TDF.t('操作步骤'))}</span>
+            <textarea rows="2" data-step-field="action" placeholder="${esc(TDF.t('描述操作'))}">${esc(step.action)}</textarea>
           </label>
-          <label class="field"><span>预期结果</span>
-            <textarea rows="2" data-step-field="expected" placeholder="描述预期结果">${esc(step.expected || '')}</textarea>
+          <label class="field"><span>${esc(TDF.t('预期结果'))}</span>
+            <textarea rows="2" data-step-field="expected" placeholder="${esc(TDF.t('描述预期结果'))}">${esc(step.expected || '')}</textarea>
           </label>
         </div>
         <div class="step-tools">
-          <button type="button" class="icon-btn" data-step-move="up" title="上移" ${index === 0 ? 'disabled' : ''}>${iconSvg('arrow-up')}</button>
-          <button type="button" class="icon-btn" data-step-move="down" title="下移" ${index === steps.length - 1 ? 'disabled' : ''}>${iconSvg('arrow-down')}</button>
-          <button type="button" class="icon-btn danger-hover" data-step-remove title="删除步骤">${iconSvg('trash')}</button>
+          <button type="button" class="icon-btn" data-step-move="up" title="${esc(TDF.t('上移'))}" ${index === 0 ? 'disabled' : ''}>${iconSvg('arrow-up')}</button>
+          <button type="button" class="icon-btn" data-step-move="down" title="${esc(TDF.t('下移'))}" ${index === steps.length - 1 ? 'disabled' : ''}>${iconSvg('arrow-down')}</button>
+          <button type="button" class="icon-btn danger-hover" data-step-remove title="${esc(TDF.t('删除步骤'))}">${iconSvg('trash')}</button>
         </div>
       </div>`).join('');
   }
@@ -499,7 +500,7 @@
     try {
       const data = await TDF.api(`/api/v1/cases/${caseId}`);
       currentCase = data;
-      el('case-kicker').textContent = `用例 #${data.id}`;
+      el('case-kicker').textContent = TDF.t('用例 #{id}', { id: data.id });
       el('case-title').textContent = data.name;
       el('case-name').value = data.name || '';
       el('case-identifier').value = data.identifier || '';
@@ -528,8 +529,8 @@
   function openNewCase(updateUrl = true) {
     if (loading || drawer.open) return;
     currentCase = null;
-    el('case-kicker').textContent = '新建用例';
-    el('case-title').textContent = '新建用例';
+    el('case-kicker').textContent = TDF.t('新建用例');
+    el('case-title').textContent = TDF.t('新建用例');
     ['case-name', 'case-identifier', 'case-class',
      'case-tags', 'case-description', 'case-preconditions'].forEach((id) => { el(id).value = ''; });
     el('case-priority').value = '';
@@ -578,7 +579,7 @@
     if (saving) return;
     const name = el('case-name').value.trim();
     if (!name) {
-      TDF.toast('请填写用例名称', 'error');
+      TDF.toast(TDF.t('请填写用例名称'), 'error');
       el('case-name').focus();
       return;
     }
@@ -609,7 +610,7 @@
         await TDF.api(`/api/v1/projects/${projectId}/cases`, { method: 'POST', body });
       }
       cleanState = editorState();
-      TDF.toast('用例已保存', 'success');
+      TDF.toast(TDF.t('用例已保存'), 'success');
       syncUrl(null, false);
       drawer.close();
       await refreshRepository();
@@ -624,14 +625,14 @@
 
   el('case-delete-btn').addEventListener('click', async () => {
     if (!currentCase || saving) return;
-    const ok = await TDF.confirm(`确定删除用例「${currentCase.name}」吗？该操作无法恢复。`, '删除用例');
+    const ok = await TDF.confirm(TDF.t('确定删除用例「{name}」吗？该操作无法恢复。', { name: currentCase.name }), TDF.t('删除用例'));
     if (!ok) return;
     saving = true;
     el('case-delete-btn').disabled = true;
     try {
       await TDF.api(`/api/v1/cases/${currentCase.id}`, { method: 'DELETE' });
       cleanState = editorState();
-      TDF.toast('用例已删除', 'success');
+      TDF.toast(TDF.t('用例已删除'), 'success');
       syncUrl(null, false);
       drawer.close();
       await refreshRepository();

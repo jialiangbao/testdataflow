@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..i18n import LocalizedHTTPException as HTTPException
 from ..models import Case, Project, TestRun
 from ..schemas import ProjectCreate, ProjectOut, ProjectUpdate
 from .deps import AuthContext, get_db, require_scope
@@ -85,7 +86,10 @@ def create_project(
             )
         key = key.upper()
         if db.scalar(select(Project.id).where(Project.key == key)) is not None:
-            raise HTTPException(status_code=409, detail=f"Project key '{key}' already exists")
+            raise HTTPException(
+                status_code=409, detail=f"Project key '{key}' already exists",
+                message="项目标识 {key} 已存在", parameters={"key": key},
+            )
     else:
         base = re.sub(r"[^A-Za-z0-9]+", "", payload.name).upper()[:16] or "P"
         key = _unique_key(db, base)

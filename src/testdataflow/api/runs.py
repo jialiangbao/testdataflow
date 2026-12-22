@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from ..i18n import LocalizedHTTPException as HTTPException
 from ..junit import ParsedResult, parse_junit
 from ..models import Case, Project, TestResult, TestRun, utcnow
 from ..schemas import (
@@ -54,7 +55,10 @@ def _parse_metadata(raw: str | None) -> dict:
     try:
         value = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise HTTPException(status_code=400, detail=f"metadata is not valid JSON: {exc}") from exc
+        raise HTTPException(
+            status_code=400, detail=f"metadata is not valid JSON: {exc}",
+            message="元数据不是有效的 JSON：{reason}", parameters={"reason": str(exc)},
+        ) from exc
     if not isinstance(value, dict):
         raise HTTPException(status_code=400, detail="metadata must be a JSON object")
     return value
@@ -80,6 +84,7 @@ def _validated_case_ids(
         raise HTTPException(
             status_code=400,
             detail=f"Selected cases do not belong to project: {invalid[:10]}",
+            message="所选用例不属于当前项目：{ids}", parameters={"ids": invalid[:10]},
         )
     return ids
 
@@ -234,7 +239,9 @@ async def import_junit(
             parsed.extend(parse_junit(data))
         except ValueError as exc:
             raise HTTPException(
-                status_code=400, detail=f"{upload.filename or 'file'}: {exc}"
+                status_code=400, detail=f"{upload.filename or 'file'}: {exc}",
+                message="无法导入文件 {filename}，请检查 JUnit XML 格式",
+                parameters={"filename": upload.filename or "file"},
             ) from exc
     if not parsed:
         raise HTTPException(status_code=400, detail="No test results found in uploaded files")

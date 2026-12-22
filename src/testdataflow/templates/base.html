@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="{{ locale }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}TestDataFlow{% endblock %}</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v={{ asset_version }}">
 </head>
 <body class="{{ 'app-body' if user else 'auth-body' }}">
 <svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -42,46 +42,56 @@
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol>
 </svg>
 
+{% macro language_switcher() %}
+<label class="language-switcher">
+  <span>{{ _('语言') }}</span>
+  <select data-language-select aria-label="{{ _('语言') }}">
+    <option value="zh" {% if language == 'zh' %}selected{% endif %}>简体中文</option>
+    <option value="en" {% if language == 'en' %}selected{% endif %}>English</option>
+  </select>
+</label>
+{% endmacro %}
 {% if user %}
 <div class="shell">
   <aside class="sidebar">
     <a class="sidebar-brand" href="/">
       <span class="brand-mark">T</span>
-      <span class="brand-text"><span class="brand-name">TestDataFlow</span><span class="brand-sub">测试数据中心</span></span>
+      <span class="brand-text"><span class="brand-name">TestDataFlow</span><span class="brand-sub">{{ _('测试数据中心') }}</span></span>
     </a>
     <nav class="sidebar-nav">
-      <div class="nav-label">工作区</div>
+      <div class="nav-label">{{ _('工作区') }}</div>
       <a class="nav-item {% if nav_section|default('') == 'projects' %}active{% endif %}" href="/">
-        <svg class="icon"><use href="#i-grid"></use></svg><span>项目</span>
+        <svg class="icon"><use href="#i-grid"></use></svg><span>{{ _('项目') }}</span>
       </a>
       {% if active_project %}
-      <div class="nav-label">当前项目</div>
+      <div class="nav-label">{{ _('当前项目') }}</div>
       <div class="sidebar-project">
         <span class="project-key-badge">{{ active_project.key }}</span>
         <span class="sidebar-project-name">{{ active_project.name }}</span>
       </div>
       <a class="nav-item {% if nav_section|default('') == 'overview' %}active{% endif %}" href="/projects/{{ active_project.id }}">
-        <svg class="icon"><use href="#i-list"></use></svg><span>概览</span>
+        <svg class="icon"><use href="#i-list"></use></svg><span>{{ _('概览') }}</span>
       </a>
       <a class="nav-item {% if nav_section|default('') == 'cases' %}active{% endif %}" href="/projects/{{ active_project.id }}/cases">
-        <svg class="icon"><use href="#i-file"></use></svg><span>用例库</span>
+        <svg class="icon"><use href="#i-file"></use></svg><span>{{ _('用例库') }}</span>
       </a>
       <a class="nav-item {% if nav_section|default('') == 'runs' %}active{% endif %}" href="/projects/{{ active_project.id }}/runs">
-        <svg class="icon"><use href="#i-play"></use></svg><span>测试运行</span>
+        <svg class="icon"><use href="#i-play"></use></svg><span>{{ _('测试运行') }}</span>
       </a>
       {% endif %}
-      <div class="nav-label">设置</div>
+      <div class="nav-label">{{ _('设置') }}</div>
       <a class="nav-item {% if nav_section|default('') == 'tokens' %}active{% endif %}" href="/tokens">
         <svg class="icon"><use href="#i-key"></use></svg><span>API Keys</span>
       </a>
     </nav>
+    <div class="sidebar-language">{{ language_switcher() }}</div>
     <div class="sidebar-user">
       <div class="avatar">{{ (user.display_name or user.username)[:1]|upper }}</div>
       <div class="user-meta">
         <div class="user-name">{{ user.display_name or user.username }}</div>
-        <div class="user-role">{{ '管理员' if user.role == 'admin' else '成员' }}</div>
+        <div class="user-role">{{ _('管理员') if user.role == 'admin' else _('成员') }}</div>
       </div>
-      <button id="logout-btn" class="icon-btn sidebar-logout" title="退出登录">
+      <button id="logout-btn" class="icon-btn sidebar-logout" title="{{ _('退出登录') }}">
         <svg class="icon"><use href="#i-logout"></use></svg>
       </button>
     </div>
@@ -95,21 +105,23 @@
   </div>
 </div>
 {% else %}
+<div class="auth-language">{{ language_switcher() }}</div>
 {% block auth_content %}{% endblock %}
 {% endif %}
 
 <div id="toasts" class="toasts"></div>
 <dialog id="confirm-dialog" class="dialog dialog-sm">
   <div class="dialog-body">
-    <h3 id="confirm-title">确认操作</h3>
+    <h3 id="confirm-title">{{ _('确认操作') }}</h3>
     <p id="confirm-message" class="muted"></p>
   </div>
   <div class="dialog-footer">
-    <button type="button" class="btn" data-confirm-cancel>取消</button>
-    <button type="button" class="btn danger" id="confirm-ok">确认</button>
+    <button type="button" class="btn" data-confirm-cancel>{{ _('取消') }}</button>
+    <button type="button" class="btn danger" id="confirm-ok">{{ _('确认') }}</button>
   </div>
 </dialog>
-<script src="/static/app.js"></script>
+<script id="i18n-data" type="application/json">{{ {'language': language, 'locale': locale, 'messages': i18n_messages}|tojson }}</script>
+<script src="/static/app.js?v={{ asset_version }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

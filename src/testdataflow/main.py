@@ -3,13 +3,16 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy import select
 
 from . import __version__
 from .api.router import api_router
 from .config import Settings
 from .db import Database
+from .i18n import localized_http_error, localized_validation_error
 from .models import User
 from .security import hash_password
 from .web import router as web_router
@@ -45,6 +48,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.db = database
+    app.add_exception_handler(StarletteHTTPException, localized_http_error)
+    app.add_exception_handler(RequestValidationError, localized_validation_error)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     app.include_router(api_router, prefix="/api/v1")
     app.include_router(web_router)
