@@ -148,7 +148,12 @@ TestDataFlow 目前还是 `0.1.0`，功能会围绕真实使用反馈继续迭�
 
 ### 朋友圈 / 群聊
 
-> 我用 FastAPI + SQLite 做了一个轻量测试数据中心 TestDataFlow，支持手工用例库、手动运行、JUnit/JSON 结果导入、API Key、中文/英文界面和 Docker 一键部署。已以 Apache-2.0 开源并发布 v0.1.0，欢迎试用拍砖：
+> 我用 FastAPI + SQLite 做了一个面向 AI 自动化测试的轻量数据中心 TestDataFlow：统一沉淀手工用例库、手动运行、JUnit/JSON 结果，以及持续集成和定时任务的测试数据；支持 API Key、中英文界面和 Docker 一键部署。通过开放 API 接入 AI Agent 后，可自动读取失败结果、日志与用例上下文，辅助定位并修复自动化测试用例；还能汇总多项目海量测试数据，用 AI 统计分析生成产品质量趋势图。已以 Apache-2.0 开源并发布 v0.1.0，欢迎试用拍砖：
+> https://github.com/jialiangbao/testdataflow
+
+### 更短版本（适合群聊 / 评论）
+
+> TestDataFlow：基于 FastAPI + SQLite 的轻量测试数据中心，统一存储手工用例、手工运行与 CI/定时任务的 JUnit/JSON 结果；可接入 AI Agent 获取失败上下文、辅助修复自动化用例，并汇总多项目测试数据生成产品质量趋势图。Apache-2.0 开源，v0.1.0 已发布，欢迎试用：
 > https://github.com/jialiangbao/testdataflow
 
 ### 掘金/知乎评论区
