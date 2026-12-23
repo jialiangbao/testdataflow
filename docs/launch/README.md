@@ -7,6 +7,7 @@ This folder contains ready-to-adapt launch copy for the v0.1.0 release. Adjust w
 - Repository: https://github.com/jialiangbao/testdataflow
 - Release: https://github.com/jialiangbao/testdataflow/releases/tag/v0.1.0
 - Companion automation example: https://github.com/jialiangbao/autotest-testdataflow
+- Welcome discussion: https://github.com/jialiangbao/testdataflow/discussions/1
 - Container image: `ghcr.io/jialiangbao/testdataflow:0.1.0`
 - Social preview: `assets/social-preview.png`
 - Screenshots: `assets/screenshots/` and `assets/screenshots/en/`
