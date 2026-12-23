@@ -148,13 +148,15 @@ TestDataFlow 目前还是 `0.1.0`，功能会围绕真实使用反馈继续迭�
 
 ### 朋友圈 / 群聊
 
-> 我用 FastAPI + SQLite 做了一个面向 AI 自动化测试的轻量数据中心 TestDataFlow：统一沉淀手工用例库、手动运行、JUnit/JSON 结果，以及持续集成和定时任务的测试数据；支持 API Key、中英文界面和 Docker 一键部署。通过开放 API 接入 AI Agent 后，可自动读取失败结果、日志与用例上下文，辅助定位并修复自动化测试用例；还能汇总多项目海量测试数据，用 AI 统计分析生成产品质量趋势图。已以 Apache-2.0 开源并发布 v0.1.0，欢迎试用拍砖：
+> 我用 FastAPI + SQLite 做了 TestDataFlow 轻量测试数据中心，并配套了 autotest-testdataflow 自动化项目：pytest + Playwright 用例通过 Jenkins 定时任务或手动选例执行，自动同步用例、上传 JUnit/Allure 结果并按版本留存测试数据；支持手工用例库、API Key、中英文界面和 Docker 一键部署，用例结束后自动清理生成项目。接入 AI Agent 后，可读取失败结果、日志与用例上下文，辅助定位并修复自动化用例；结合多项目海量测试数据做 AI 统计，生成产品质量趋势图，形成从自动化执行、数据沉淀到 AI 分析修复的闭环。已以 Apache-2.0 开源并发布 v0.1.0，欢迎试用拍砖：
 > https://github.com/jialiangbao/testdataflow
+> https://github.com/jialiangbao/autotest-testdataflow
 
 ### 更短版本（适合群聊 / 评论）
 
-> TestDataFlow：基于 FastAPI + SQLite 的轻量测试数据中心，统一存储手工用例、手工运行与 CI/定时任务的 JUnit/JSON 结果；可接入 AI Agent 获取失败上下文、辅助修复自动化用例，并汇总多项目测试数据生成产品质量趋势图。Apache-2.0 开源，v0.1.0 已发布，欢迎试用：
+> TestDataFlow + autotest-testdataflow：FastAPI + SQLite 轻量测试数据中心，配套 pytest/Playwright + Jenkins 自动化回归；统一存储手工用例、CI/定时任务 JUnit/JSON 结果，自动同步用例与上传 Allure 报告，并清理测试生成项目。接入 AI Agent 后可读取失败上下文、辅助修复自动化用例，汇总多项目数据生成产品质量趋势图。Apache-2.0 开源，v0.1.0 已发布，欢迎试用：
 > https://github.com/jialiangbao/testdataflow
+> https://github.com/jialiangbao/autotest-testdataflow
 
 ### 掘金/知乎评论区
 
