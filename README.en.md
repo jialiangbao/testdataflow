@@ -51,12 +51,8 @@ TestDataFlow is a **lightweight, self-hosted test data center** for QA teams and
 
 ```mermaid
 flowchart LR
-    subgraph Manual["Manual testing"]
-        U["Projects and module-based case repository"] --> R["Manual test runs"]
-    end
-    subgraph Auto["Automation and CI"]
-        T["pytest / Playwright / Jenkins"] --> J["JUnit XML / JSON"]
-    end
+    U["Projects and module-based case repository"] --> R["Manual test runs"]
+    T["pytest / Playwright / Jenkins"] --> J["JUnit XML / JSON"]
     J --> API["TestDataFlow REST API"]
     API --> E["Test runs and execution results"]
     R --> E

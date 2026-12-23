@@ -51,12 +51,8 @@ TestDataFlow 是一个面向测试团队和独立开发者的**轻量级测试�
 
 ```mermaid
 flowchart LR
-    subgraph Manual["手工测试"]
-        U["项目与模块化用例库"] --> R["手动测试运行"]
-    end
-    subgraph Auto["自动化与 CI"]
-        T["pytest / Playwright / Jenkins"] --> J["JUnit XML / JSON"]
-    end
+    U["项目与模块化用例库"] --> R["手动测试运行"]
+    T["pytest / Playwright / Jenkins"] --> J["JUnit XML / JSON"]
     J --> API["TestDataFlow REST API"]
     API --> E["测试运行与执行结果"]
     R --> E
