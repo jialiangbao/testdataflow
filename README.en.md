@@ -576,4 +576,4 @@ TestDataFlow is still at an early stage, and contributions of all kinds are welc
 - **Fork and open a PR**: bug fixes, CI integration examples, Chinese/English documentation improvements, and new tests are all welcome. [Open a Pull Request](https://github.com/jialiangbao/testdataflow/pulls).
 - **Share it**: recommend the project to teams looking for a lightweight test management or CI result summary tool.
 
-Before submitting code, run `uv run pytest -q` and make sure your changes contain no real credentials, databases, or business test data.
+Before submitting code, read [CONTRIBUTING.md](CONTRIBUTING.md) and run `uv run pytest -q`, and make sure your changes contain no real credentials, databases, or business test data. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md) when participating, and report security issues privately according to [SECURITY.md](SECURITY.md).

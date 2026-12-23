@@ -576,4 +576,4 @@ TestDataFlow 还处于早期发展阶段，非常欢迎各种形式的参与：
 - **Fork 与 PR**：修复 Bug、补充 CI 集成示例、改进中英文文档、增加测试用例都非常欢迎 [提交 Pull Request](https://github.com/jialiangbao/testdataflow/pulls)。
 - **分享**：把项目推荐给正在寻找轻量测试管理或 CI 结果汇总方案的团队。
 
-提交代码前请运行 `uv run pytest -q`，并确认没有包含实际凭据、数据库或测试业务数据。
+提交代码前请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 并运行 `uv run pytest -q`，同时确认没有包含实际凭据、数据库或测试业务数据。参与社区时请遵守 [行为准则](CODE_OF_CONDUCT.md)；安全漏洞请通过 [SECURITY.md](SECURITY.md) 私下报告。
