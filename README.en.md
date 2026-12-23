@@ -7,6 +7,7 @@
 [![GitHub stars](https://img.shields.io/github/stars/jialiangbao/testdataflow?style=social)](https://github.com/jialiangbao/testdataflow/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/jialiangbao/testdataflow?style=social)](https://github.com/jialiangbao/testdataflow/network/members)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/jialiangbao/testdataflow/pulls)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![SQLite](https://img.shields.io/badge/SQLite-embedded-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
@@ -536,6 +537,10 @@ The current version is `0.1.0`. The following directions come from practical usa
 - Optional Allure report attachment archiving and aggregation
 - PostgreSQL deployment, backup, and recovery guidance
 - Finer-grained project permissions and audit logs
+
+## License
+
+This project is licensed under the [Apache License 2.0](LICENSE). You may use, modify, distribute, and commercialize it, including in closed-source integrations, provided you retain the license and copyright notices.
 
 ## Contributing
 

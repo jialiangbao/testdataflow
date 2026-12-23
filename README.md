@@ -7,6 +7,7 @@
 [![GitHub stars](https://img.shields.io/github/stars/jialiangbao/testdataflow?style=social)](https://github.com/jialiangbao/testdataflow/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/jialiangbao/testdataflow?style=social)](https://github.com/jialiangbao/testdataflow/network/members)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/jialiangbao/testdataflow/pulls)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![SQLite](https://img.shields.io/badge/SQLite-embedded-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
@@ -536,6 +537,10 @@ uv run pytest -q
 - 可选的 Allure 报告附件归档与聚合
 - PostgreSQL 部署、备份和恢复实践
 - 更细粒度的项目权限与审计日志
+
+## 许可证
+
+本项目采用 [Apache License 2.0](LICENSE) 开源。你可以自由使用、修改、分发和商用，包括闭源集成；请保留许可证和版权声明。
 
 ## 参与贡献
 
