@@ -4,13 +4,21 @@
 
 **简体中文** · [English](README.en.md)
 
-**轻量级测试数据中心**
+[![GitHub stars](https://img.shields.io/github/stars/jialiangbao/testdataflow?style=social)](https://github.com/jialiangbao/testdataflow/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/jialiangbao/testdataflow?style=social)](https://github.com/jialiangbao/testdataflow/network/members)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/jialiangbao/testdataflow/pulls)
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![SQLite](https://img.shields.io/badge/SQLite-embedded-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+[![Docker Compose](https://img.shields.io/badge/Docker%20Compose-ready-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
 
-集中管理测试用例、测试运行与执行结果，让人工测试和自动化测试的数据清晰可查。
+**可自托管的轻量级测试数据中心**
 
-Python 3.12+ · FastAPI · SQLite · Docker Compose
+集中管理项目、模块化用例库、手工测试运行与自动化执行结果，让人工测试和 CI 数据在一个工作区里清晰可查。
 
-[功能一览](#功能一览) · [界面预览](#界面预览) · [快速开始](#快速开始) · [Docker 部署](#docker-部署) · [自动化集成](#自动化集成) · [API 文档](#api-文档)
+Python 3.12+ · FastAPI · SQLAlchemy · SQLite · Docker Compose
+
+[为什么选择](#为什么选择-testdataflow) · [功能一览](#功能一览) · [界面预览](#界面预览) · [快速开始](#快速开始) · [自动化集成](#自动化集成) · [同类对比](#与同类项目对比) · [API 文档](#api-文档) · [参与贡献](#参与贡献)
 
 </div>
 
@@ -18,36 +26,60 @@ Python 3.12+ · FastAPI · SQLite · Docker Compose
 
 ## 简介
 
-TestDataFlow 将项目、用例库、测试运行和结果汇总整合到一个简洁的工作区中。既可以维护带步骤和预期结果的手工用例，也可以接收 Jenkins、pytest 等工具生成的 JUnit 报告。
+TestDataFlow 是一个面向测试团队和独立开发者的**轻量级测试数据中心**。它把项目、用例库、手动测试运行、JUnit/JSON 执行结果、通过率分析和 API Key 管理放进一个简洁的 Web 应用里。
 
-用例库用于组织和描述测试内容；执行结果可直接导入测试运行，无需先建立用例映射。适合希望统一收集测试数据、查看执行情况，同时保持部署和维护简单的团队。
+- 手工测试人员可以维护带前置条件、操作步骤和预期结果的用例，并按模块、标签、执行类型筛选。
+- 自动化测试和 CI 流水线可以通过 REST API 导入 JUnit XML 或批量写入 JSON 结果，无需先建立用例映射。
+- 默认使用 **SQLite**，一个 Python 进程加一个 Docker Compose 文件即可启动，不需要 Elasticsearch、消息队列或其他外部中间件。
 
-```text
-人工维护用例 ────────────────→ 项目与模块化用例库
-                                       │
-                                       └→ 手动创建运行，选择全部或部分用例
+> 如果你正在寻找一个可以快速在内网或 CI 环境中落地的测试用例与结果中心，而不是一套需要专职运维的重型测试平台，TestDataFlow 就是为这个场景准备的。
 
-pytest / Jenkins / 其他测试工具
-        │
-        └── JUnit XML / JSON ──→ 测试运行 ──→ 结果明细、通过率与执行日志
+![TestDataFlow 项目概览：用例统计、最近测试运行和最近更新用例](assets/screenshots/project-overview.png)
+
+## 为什么选择 TestDataFlow
+
+| 你关心的问题 | TestDataFlow 的做法 |
+| --- | --- |
+| **部署成本** | 单个 FastAPI 应用 + SQLite + Docker Compose，默认无外部服务依赖，适合内网、离线环境和轻量服务器 |
+| **手工与自动化统一** | 用例库维护测试步骤和预期结果；JUnit XML / JSON 结果直接进入同一套测试运行与统计视图 |
+| **结果可读性** | 通过率排除跳过结果；保留失败消息、堆栈、标准输出、标准错误、JUnit properties 和 Allure 报告链接 |
+| **CI 集成** | 提供 REST API、Swagger UI、ReDoc，以及 `read` / `write` 权限范围的 API Key，方便 pytest、Jenkins、GitHub Actions 等工具接入 |
+| **重复执行数据** | 同一运行内按结果标识和迭代次数幂等更新，支持重复导入、追加报告和手动筛选用例 |
+| **访问安全** | Web 会话认证、个人资料与密码修改、修改密码后撤销旧会话、API Key 复制和撤销、产品版本展示 |
+| **团队使用体验** | 简体中文 / English 持久化切换，桌面与移动端响应式布局，覆盖页面、弹窗、校验和动态提示 |
+| **代码可维护性** | Python 3.12+、FastAPI、SQLAlchemy、Jinja2、Pydantic，结构清晰，附带回归测试 |
+
+```mermaid
+flowchart LR
+    subgraph Manual["手工测试"]
+        U["项目与模块化用例库"] --> R["手动测试运行"]
+    end
+    subgraph Auto["自动化与 CI"]
+        T["pytest / Playwright / Jenkins"] --> J["JUnit XML / JSON"]
+    end
+    J --> API["TestDataFlow REST API"]
+    API --> E["测试运行与执行结果"]
+    R --> E
+    E --> D["通过率 / 失败定位 / 日志 / Allure 报告链接"]
 ```
 
 ## 功能一览
 
 | 能力 | 说明 |
 | --- | --- |
-| 项目工作区 | 项目创建、编辑、删除，展示用例总数、自动化与手工用例细分、运行数量 |
+| 项目工作区 | 项目创建、编辑、删除，展示用例总数、自动化与手工用例细分、运行数量和最近运行 |
 | 模块化用例库 | 多级模块树、展开与收起、模块增删，按模块、标签、执行类型和关键词组合筛选 |
 | 用例编辑 | 右侧抽屉式编辑，维护前置条件、步骤、预期结果、优先级与标签，关闭前提示未保存修改 |
 | 执行类型 | 手工与自动化独立管理，普通标签不会改变执行类型 |
 | 手动测试运行 | 默认选择项目全部用例，也可搜索并勾选子集，运行保留所选用例 ID 快照 |
-| 结果接入 | 上传一份或多份 JUnit XML，或通过 API 批量写入 JSON 结果 |
+| 自动化结果接入 | 上传一份或多份 JUnit XML，或通过 API 批量写入 JSON 结果 |
 | 幂等更新 | 同一运行中的相同结果按标识与迭代次数更新，支持重复导入和追加结果 |
-| 结果分析 | 通过、失败、错误、跳过统计，以及耗时、按类分布和结果搜索 |
+| 结果分析 | 通过、失败、错误、跳过统计，支持耗时、按类分布、状态筛选和关键词搜索 |
 | 执行证据 | 保留失败信息、堆栈、标准输出、标准错误、JUnit properties 与 Allure 报告链接 |
 | 访问管理 | 用户登录、会话认证、带 `read` / `write` 权限范围的 API Key，支持复制与撤销 |
-| 中英双语 | 登录页与工作区可切换简体中文、English，覆盖页面、弹窗、动态提示和校验消息，自动保存语言偏好 |
-| 部署与运维 | Docker Compose、持久化数据卷、健康检查接口与管理员命令行工具 |
+| 个人资料与安全 | 修改显示名称、邮箱和密码；修改密码后撤销已有登录会话；登录页和工作区展示产品版本 |
+| 中英双语与响应式 | 登录页与工作区可切换简体中文、English；适配桌面和手机屏幕，自动保存语言偏好 |
+| 部署与运维 | Docker Compose、持久化数据卷、健康检查接口、管理员命令行工具 |
 
 ### 统计口径
 
@@ -58,13 +90,7 @@ pytest / Jenkins / 其他测试工具
 
 ## 界面预览
 
-> 以下截图来自本地独立演示环境，项目、用例与执行结果均为虚构数据，不包含实际业务数据或完整 API Key。点击图片可查看原图。
-
-### 项目概览
-
-集中查看用例总量、手工与自动化占比、最近测试运行及通过率。
-
-![项目概览：用例统计、最近运行与最近更新用例](assets/screenshots/project-overview.png)
+> 以下截图来自本地独立演示环境，项目、用例与执行结果均为虚构数据，不包含实际业务数据或完整 API Key。点击图片可查看原图。英文界面截图见 [English README](README.en.md#screenshots)。
 
 <details>
 <summary><strong>项目工作区</strong> · 多项目管理与用例数量统计</summary>
@@ -131,20 +157,14 @@ pytest / Jenkins / 其他测试工具
 
 ## 快速开始
 
-### 环境要求
+### 方式一：Docker Compose（推荐）
 
-- Python **3.12 或更高版本**
-- [uv](https://docs.astral.sh/uv/) 包管理工具
-- Git
-
-### 本地启动
+需要 Docker Engine 与 Docker Compose。
 
 ```bash
 git clone https://github.com/jialiangbao/testdataflow.git
 cd testdataflow
-
 cp .env.example .env
-uv sync --locked
 ```
 
 启动前编辑 `.env`，至少修改以下配置：
@@ -158,16 +178,43 @@ TDF_ADMIN_PASSWORD=replace-with-a-strong-password
 可用下面的命令生成随机密钥，再写入 `TDF_SECRET_KEY`：
 
 ```bash
-uv run python -c "import secrets; print(secrets.token_urlsafe(48))"
+# macOS / Linux
+openssl rand -hex 32
+
+# 或使用 Python
+python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
+启动服务：
+
 ```bash
+docker compose up -d --build
+
+# 查看状态
+docker compose ps
+
+# 检查健康状态
+curl --fail http://127.0.0.1:8000/health
+```
+
+打开 **http://127.0.0.1:8000**，使用 `.env` 中配置的管理员账号登录。
+
+> `.env.example` 中的默认密码只用于本地体验；部署到共享网络或公网前必须替换 `TDF_SECRET_KEY` 和管理员密码。Windows 用户可以用 `Copy-Item .env.example .env` 代替 `cp`。
+
+### 方式二：本地运行
+
+环境要求：Python **3.12 或更高版本**、[uv](https://docs.astral.sh/uv/)、Git。
+
+```bash
+cp .env.example .env
+# 编辑 .env，至少设置 TDF_SECRET_KEY 和 TDF_ADMIN_PASSWORD
+uv sync --locked
 uv run tdf run
 ```
 
 打开 **http://127.0.0.1:8000**，使用 `.env` 中配置的管理员账号登录。
 
-> 管理员仅在用户表为空时自动创建。已有用户后，修改环境变量不会重置其密码。Windows 用户可用 `Copy-Item .env.example .env` 代替 `cp`。
+> 管理员仅在用户表为空时自动创建。已有用户后，修改环境变量不会重置其密码。
 
 ### 第一次使用
 
@@ -183,36 +230,20 @@ uv run tdf run
 
 API 的状态值、权限范围及原有错误 `detail` 保持不变，错误响应额外提供随界面语言变化的 `message`。英文翻译表位于 `src/testdataflow/locales/en/`，由服务端模板与前端脚本共享。
 
-## Docker 部署
+## 部署与运维
 
-需要 Docker Engine 与 Docker Compose。
+### 更新、日志与持久化
 
 ```bash
-git clone https://github.com/jialiangbao/testdataflow.git
-cd testdataflow
-cp .env.example .env
-
-# 编辑 .env，设置强密码和随机 TDF_SECRET_KEY 后启动
+# 更新代码后重新构建
 docker compose up -d --build
-```
-
-默认访问地址为 **http://127.0.0.1:8000**。
-
-```bash
-# 查看服务状态
-docker compose ps
 
 # 查看日志
 docker compose logs -f testdataflow
 
-# 检查健康状态
-curl --fail http://127.0.0.1:8000/health
-
-# 更新代码后重新构建
-docker compose up -d --build
+# 查看服务状态
+docker compose ps
 ```
-
-### 数据持久化
 
 Compose 使用 `tdf_data` 命名卷挂载容器内的 `/app/data`，SQLite 数据库位于 `/app/data/testdataflow.db`。Docker 通常会为卷名添加 Compose 项目前缀。
 
@@ -221,7 +252,18 @@ Compose 使用 `tdf_data` 命名卷挂载容器内的 `/app/data`，SQLite 数�
 - 升级前备份数据库与部署配置；备份运行中的 SQLite 数据库时，应使用 SQLite backup API，或停服后复制数据库文件。
 - 网络受限时，可在 `.env` 中设置 `PYTHON_IMAGE` 和 `PIP_INDEX_URL`，使用可访问的镜像源。
 
+### 部署安全
+
+- 对外提供服务时，使用 HTTPS 反向代理，并限制不必要的网络访问。
+- 启用 HTTPS 后，设置 `TDF_COOKIE_SECURE=true`。
+- 不要提交 `.env`、数据库、备份或实际 API Key。
+- **不要随意更改 `TDF_SECRET_KEY`**：更改会使已有会话失效，旧密钥的加密副本也将无法解密；API Key 哈希认证仍然有效。
+- API Key 权限范围不是项目级权限隔离，不应将当前实现视为多租户访问控制系统。
+- 修改与升级前备份持久化数据和必要配置。
+
 ## 自动化集成
+
+TestDataFlow 的设计目标之一，就是让手工用例库和自动化 CI 结果进入同一套数据模型，而不强制你先维护一份完整的用例映射。
 
 ### 1. 准备 API Key
 
@@ -266,7 +308,48 @@ curl --fail-with-body \
 
 在 Jenkins 中，将密钥保存为凭据并注入环境变量，即可在测试完成后的流水线步骤中调用相同接口。即使测试失败，也应安排执行报告上传步骤。
 
-### 3. 按需同步用例库
+#### GitHub Actions 上传示例
+
+```yaml
+- name: Run tests
+  run: python -m pytest --junitxml=test-results/junit.xml
+
+- name: Upload report to TestDataFlow
+  if: always()
+  run: |
+    curl --fail-with-body \
+      "${{ secrets.TDF_URL }}/api/v1/projects/1/runs/import" \
+      -H "Authorization: Bearer ${{ secrets.TDF_TOKEN }}" \
+      --form-string "name=${GITHUB_WORKFLOW}-${GITHUB_RUN_ID}" \
+      --form "files=@test-results/junit.xml;type=application/xml"
+```
+
+### 3. 直接写入 JSON 结果
+
+适合自定义测试框架或内部任务平台：
+
+```bash
+curl --fail-with-body \
+  "$TDF_URL/api/v1/runs/3/results" \
+  -H "Authorization: Bearer $TDF_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data '[
+    {
+      "name": "test_login",
+      "node_id": "tests::test_login",
+      "status": "passed",
+      "duration_ms": 1200
+    },
+    {
+      "name": "test_checkout",
+      "node_id": "tests::test_checkout",
+      "status": "failed",
+      "message": "Expected total to equal 100"
+    }
+  ]'
+```
+
+### 4. 按需同步用例库
 
 自动化结果可以直接导入；如果还需要在用例库中维护测试说明，可按 `identifier` 批量新增或更新：
 
@@ -303,6 +386,42 @@ API 中的 `folder` / `folder_id` 对应界面上的**所属模块**。
 2. 没有该属性时，使用 `classname::name`。
 3. `iteration` 用于区分同一结果的不同迭代，默认值为 `0`。
 
+### 配套自动化示例
+
+仓库 [autotest-testdataflow](https://github.com/jialiangbao/autotest-testdataflow) 提供了完整的端到端示例：
+
+- pytest + Playwright 独立用例与页面对象
+- Jenkins 动态勾选用例、执行测试
+- 自动同步用例到 TestDataFlow
+- 上传 JUnit/Allure 报告并在 Jenkins 中生成 Allure 报告
+- 按产品版本和时间命名测试运行
+
+## 与同类项目对比
+
+TestDataFlow 不试图替代所有重型测试平台，而是专注“**轻量自托管 + 用例与结果统一 + 快速接入 CI**”这一个切入点。
+
+| 项目 | 定位 | 部署与使用特点 |
+| --- | --- | --- |
+| **TestDataFlow** | 轻量测试数据中心 | 单 Python 应用 + SQLite；手工用例库、JUnit/JSON 结果、API Key、双语和响应式界面，一条 Docker Compose 启动 |
+| [Allure Report](https://github.com/allure-framework/allure2) | 测试报告可视化 | 报告展示能力强、生态成熟，通常配合测试框架适配器使用，本身不是完整的用例库与项目管理平台 |
+| [ReportPortal](https://github.com/reportportal/reportportal) | 自动化测试报告与分析平台 | 功能完整、适合较大团队，通常需要多服务栈和专职运维 |
+| [Kiwi TCMS](https://github.com/kiwitcms/Kiwi) | 开源测试用例管理系统 | 测试计划、用例和流程管理成熟，功能面更偏完整测试管理 |
+| [TestLink](https://github.com/TestLinkOpenSourceTRMS/testlink-code) | 经典测试与需求管理系统 | 功能覆盖广，适合已有测试管理流程的团队 |
+
+### 适用场景
+
+- 小团队或个人开发者需要一个可自托管的测试用例与执行结果中心
+- 内网、离线或受限网络环境，不希望引入多组件测试平台
+- 同时存在手工测试用例和 pytest/Jenkins/自研 CI 自动化结果
+- 希望快速查看通过率、失败原因、执行日志和 Allure 报告链接
+- 教学、演示、外包交付或内部工具平台原型
+
+### 不适合的场景
+
+- 需要复杂多租户隔离、细粒度项目权限和完整审计合规
+- 需要超大规模并发分析和长期海量历史数据仓库
+- 需要需求、缺陷、迭代、发布全流程闭环的完整 ALM 系统
+
 ## API 文档
 
 服务启动后可访问：
@@ -323,6 +442,8 @@ API 中的 `folder` / `folder_id` 对应界面上的**所属模块**。
 | --- | --- | --- |
 | `POST` | `/auth/login`、`/auth/logout` | 登录、退出 |
 | `GET` | `/auth/me` | 查询当前用户与权限 |
+| `PATCH` | `/auth/me` | 修改显示名称与邮箱 |
+| `POST` | `/auth/password` | 修改当前用户密码并撤销旧会话 |
 | `GET` / `POST` | `/tokens` | 列出、创建 API Key |
 | `GET` | `/tokens/{id}/secret` | 登录后获取可复制的密钥，仅会话认证可用 |
 | `DELETE` | `/tokens/{id}` | 撤销 API Key |
@@ -372,15 +493,6 @@ uv run tdf reset-password admin '<new-strong-password>'
 
 命令中的密码是位置参数。请避免在共享终端中运行，并注意终端历史与进程参数的可见性。
 
-### 部署安全
-
-- 对外提供服务时，使用 HTTPS 反向代理，并限制不必要的网络访问。
-- 启用 HTTPS 后，设置 `TDF_COOKIE_SECURE=true`。
-- 不要提交 `.env`、数据库、备份或实际 API Key。
-- **不要随意更改 `TDF_SECRET_KEY`**：更改会使已有会话失效，旧密钥的加密副本也将无法解密；API Key 哈希认证仍然有效。
-- API Key 权限范围不是项目级权限隔离，不应将当前实现视为多租户访问控制系统。
-- 修改与升级前备份持久化数据和必要配置。
-
 ## 开发与测试
 
 ```bash
@@ -411,10 +523,31 @@ uv run pytest -q
 │   ├── web.py        # 页面路由
 │   └── cli.py        # 命令行入口
 ├── tests/            # 回归测试
+├── assets/           # README 演示截图
 ├── docker-compose.yml
 ├── Dockerfile
 ├── pyproject.toml
 └── .env.example
 ```
 
-欢迎通过 Issues 反馈使用问题，或提交 Pull Request 改进功能、交互与文档。提交前请运行测试，并确认没有包含实际凭据或测试业务数据。
+## Roadmap
+
+当前版本为 `0.1.0`，以下方向来自实际使用需求，欢迎在 Issues 中投票或补充：
+
+- 发布官方 Docker 镜像和版本化 Release
+- 增加 GitHub Actions、GitLab CI 示例模板
+- 用例与结果的 CSV 导入导出
+- 可选的 Allure 报告附件归档与聚合
+- PostgreSQL 部署、备份和恢复实践
+- 更细粒度的项目权限与审计日志
+
+## 参与贡献
+
+TestDataFlow 还处于早期发展阶段，非常欢迎各种形式的参与：
+
+- **Star**：如果这个项目对你有帮助，点一个 Star 可以让更多测试开发和 QA 团队发现它。
+- **试用与反馈**：按上面的快速开始跑起来，在 [Issues](https://github.com/jialiangbao/testdataflow/issues) 反馈问题、使用场景或文档缺口。
+- **Fork 与 PR**：修复 Bug、补充 CI 集成示例、改进中英文文档、增加测试用例都非常欢迎 [提交 Pull Request](https://github.com/jialiangbao/testdataflow/pulls)。
+- **分享**：把项目推荐给正在寻找轻量测试管理或 CI 结果汇总方案的团队。
+
+提交代码前请运行 `uv run pytest -q`，并确认没有包含实际凭据、数据库或测试业务数据。
