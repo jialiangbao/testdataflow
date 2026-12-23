@@ -38,20 +38,21 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
-def create_session_token(user_id: int, settings: Settings) -> str:
+def create_session_token(user_id: int, settings: Settings, session_version: int) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
+        "ver": session_version,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(seconds=settings.session_ttl_seconds)).timestamp()),
     }
     return jwt.encode(payload, settings.secret_key, algorithm="HS256")
 
 
-def decode_session_token(token: str, settings: Settings) -> int | None:
+def decode_session_token(token: str, settings: Settings) -> tuple[int, int] | None:
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=["HS256"])
-        return int(payload["sub"])
+        return int(payload["sub"]), int(payload["ver"])
     except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         return None
 

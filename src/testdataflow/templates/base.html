@@ -56,7 +56,7 @@
   <aside class="sidebar">
     <a class="sidebar-brand" href="/">
       <span class="brand-mark">T</span>
-      <span class="brand-text"><span class="brand-name">TestDataFlow</span><span class="brand-sub">{{ _('测试数据中心') }}</span></span>
+      <span class="brand-text"><span class="brand-name">TestDataFlow</span><span class="brand-sub">{{ _('测试数据中心') }}</span><span class="product-version">v{{ app_version }}</span></span>
     </a>
     <nav class="sidebar-nav">
       <div class="nav-label">{{ _('工作区') }}</div>
@@ -86,11 +86,13 @@
     </nav>
     <div class="sidebar-language">{{ language_switcher() }}</div>
     <div class="sidebar-user">
-      <div class="avatar">{{ (user.display_name or user.username)[:1]|upper }}</div>
-      <div class="user-meta">
-        <div class="user-name">{{ user.display_name or user.username }}</div>
-        <div class="user-role">{{ _('管理员') if user.role == 'admin' else _('成员') }}</div>
-      </div>
+      <a class="sidebar-profile {% if nav_section|default('') == 'profile' %}active{% endif %}" href="/profile" aria-label="{{ _('个人信息') }}" title="{{ _('个人信息') }}">
+        <div class="avatar">{{ (user.display_name or user.username)[:1]|upper }}</div>
+        <div class="user-meta">
+          <div class="user-name">{{ user.display_name or user.username }}</div>
+          <div class="user-role">{{ _('管理员') if user.role == 'admin' else _('成员') }} · {{ _('个人信息') }}</div>
+        </div>
+      </a>
       <button id="logout-btn" class="icon-btn sidebar-logout" title="{{ _('退出登录') }}">
         <svg class="icon"><use href="#i-logout"></use></svg>
       </button>

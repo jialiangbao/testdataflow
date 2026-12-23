@@ -25,7 +25,7 @@ def build_engine(url: str) -> Engine:
     if url.startswith("sqlite"):
         _prepare_sqlite_dir(url)
         connect_args["check_same_thread"] = False
-    engine = create_engine(url, connect_args=connect_args, future=True)
+    engine = create_engine(url, connect_args=connect_args, future=True, hide_parameters=True)
     if url.startswith("sqlite"):
 
         @event.listens_for(engine, "connect")
@@ -56,6 +56,13 @@ class Database:
         if not self.url.startswith("sqlite"):
             return
         with self.engine.begin() as conn:
+            user_columns = {
+                row[1] for row in conn.exec_driver_sql("PRAGMA table_info(users)")
+            }
+            if user_columns and "session_version" not in user_columns:
+                conn.exec_driver_sql(
+                    "ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0"
+                )
             columns = {
                 row[1] for row in conn.exec_driver_sql("PRAGMA table_info(api_tokens)")
             }

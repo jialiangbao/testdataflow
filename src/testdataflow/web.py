@@ -12,6 +12,7 @@ from pydantic import BeforeValidator
 from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
+from . import __version__
 from .api import projects as projects_api
 from .api.deps import get_db, resolve_auth
 from .api.runs import _run_out
@@ -22,6 +23,7 @@ from .services.ingest import compute_pass_rate, summarize_run
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR), context_processors=[template_context])
+templates.env.globals["app_version"] = __version__
 templates.env.globals["asset_version"] = hashlib.sha256(
     b"".join((TEMPLATES_DIR.parent / "static" / name).read_bytes() for name in ("app.js", "style.css"))
 ).hexdigest()[:12]
@@ -103,6 +105,16 @@ def login_page(request: Request, db: Session = Depends(get_db)):
     if _current_user(request, db) is not None:
         return RedirectResponse("/", status_code=303)
     return templates.TemplateResponse(request, "login.html", {"user": None})
+
+
+@router.get("/profile", response_class=HTMLResponse)
+def profile_page(request: Request, db: Session = Depends(get_db)):
+    user = _current_user(request, db)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    response = templates.TemplateResponse(request, "profile.html", {"user": user, "nav_section": "profile"})
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @router.get("/", response_class=HTMLResponse)

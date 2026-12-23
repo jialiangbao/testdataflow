@@ -17,7 +17,9 @@
   <div class="auth-panel">
     <div class="auth-card">
       <h2>{{ _('欢迎回来') }}</h2>
+      <p class="muted product-version">TestDataFlow v{{ app_version }}</p>
       <p class="muted">{{ _('登录以进入 TestDataFlow 工作区') }}</p>
+      {% if request.query_params.get('password_changed') == '1' %}<p class="profile-status" role="status">{{ _('密码已修改，请使用新密码重新登录') }}</p>{% endif %}
       <form id="login-form" class="form-stack">
         <label class="field">
           <span>{{ _('用户名') }}</span>

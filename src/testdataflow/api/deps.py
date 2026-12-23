@@ -51,10 +51,11 @@ def resolve_auth(request: Request, db: Session) -> AuthContext | None:
 
     cookie = request.cookies.get(settings.session_cookie)
     if cookie:
-        user_id = decode_session_token(cookie, settings)
-        if user_id is not None:
+        session = decode_session_token(cookie, settings)
+        if session is not None:
+            user_id, session_version = session
             user = db.get(User, user_id)
-            if user is not None and user.is_active:
+            if user is not None and user.is_active and user.session_version == session_version:
                 return AuthContext(
                     user=user, scopes=["read", "write"], source="session"
                 )

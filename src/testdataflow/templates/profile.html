@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ _('个人信息') }} · TestDataFlow{% endblock %}
+{% block breadcrumbs %}<span>{{ _('设置') }}</span><svg class="icon"><use href="#i-chevron-right"></use></svg><strong>{{ _('个人信息') }}</strong>{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><h1>{{ _('个人信息') }}</h1><p class="muted">{{ _('管理个人资料、账号安全与产品信息') }}</p></div>
+</div>
+<div class="profile-layout">
+  <section class="card profile-card">
+    <div class="profile-identity"><div class="avatar profile-avatar">{{ (user.display_name or user.username)[:1]|upper }}</div><div><h2>{{ user.display_name or user.username }}</h2><p class="muted">{{ user.username }} · {{ _('管理员') if user.role == 'admin' else _('成员') }}</p></div></div>
+    <form id="profile-form" class="form-grid">
+      <h3>{{ _('基本资料') }}</h3>
+      <label class="field"><span>{{ _('用户名') }}</span><input value="{{ user.username }}" readonly aria-readonly="true"><small class="muted">{{ _('用户名和角色由系统管理，不可在此修改') }}</small></label>
+      <label class="field"><span>{{ _('显示名称') }}</span><input name="display_name" maxlength="128" value="{{ user.display_name or '' }}" autocomplete="nickname"></label>
+      <label class="field"><span>{{ _('邮箱') }}</span><input name="email" type="email" maxlength="255" value="{{ user.email or '' }}" autocomplete="email"></label>
+      <div id="profile-error" class="form-error" role="alert"></div>
+      <div id="profile-status" class="profile-status" role="status"></div>
+      <div><button class="btn primary" type="submit"><svg class="icon"><use href="#i-save"></use></svg>{{ _('保存资料') }}</button></div>
+    </form>
+  </section>
+  <div class="profile-side">
+    <section class="card profile-card">
+      <div class="profile-section-heading"><svg class="icon"><use href="#i-key"></use></svg><h2>{{ _('账号安全') }}</h2></div>
+      <p class="muted">{{ _('修改密码后，所有网页会话将退出，API Key 不受影响。') }}</p>
+      <form id="password-form" class="form-grid">
+        <label class="field"><span>{{ _('当前密码') }}</span><input name="current_password" type="password" required maxlength="256" autocomplete="current-password"></label>
+        <label class="field"><span>{{ _('新密码') }}</span><input name="new_password" type="password" required minlength="8" maxlength="256" autocomplete="new-password"><small class="muted">{{ _('至少 8 个字符，且不能与当前密码相同') }}</small></label>
+        <label class="field"><span>{{ _('确认新密码') }}</span><input name="confirm_password" type="password" required minlength="8" maxlength="256" autocomplete="new-password"></label>
+        <div id="password-error" class="form-error" role="alert"></div>
+        <div><button class="btn" type="submit">{{ _('修改密码') }}</button></div>
+      </form>
+    </section>
+    <section class="card profile-card">
+      <h2>{{ _('关于产品') }}</h2>
+      <dl class="profile-about">
+        <dt>{{ _('产品名称') }}</dt><dd>TestDataFlow</dd>
+        <dt>{{ _('产品版本') }}</dt><dd id="profile-version"><span class="badge">v{{ app_version }}</span></dd>
+        <dt>{{ _('账号角色') }}</dt><dd>{{ _('管理员') if user.role == 'admin' else _('成员') }}</dd>
+        <dt>{{ _('创建时间') }}</dt><dd><time datetime="{{ user.created_at.isoformat() }}Z">{{ user.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</time></dd>
+      </dl>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const { api, t } = TDF;
+  const profile = document.getElementById('profile-form');
+  profile.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const error = document.getElementById('profile-error');
+    const status = document.getElementById('profile-status');
+    const button = profile.querySelector('button[type="submit"]');
+    error.textContent = '';
+    status.textContent = '';
+    button.disabled = true;
+    try {
+      const user = await api('/api/v1/auth/me', { method: 'PATCH', body: Object.fromEntries(new FormData(profile)) });
+      profile.elements.display_name.value = user.display_name || '';
+      profile.elements.email.value = user.email || '';
+      document.querySelectorAll('.user-name, .profile-identity h2').forEach((element) => { element.textContent = user.display_name || user.username; });
+      document.querySelectorAll('.sidebar-profile .avatar, .profile-avatar').forEach((element) => { element.textContent = (user.display_name || user.username).slice(0, 1).toUpperCase(); });
+      status.textContent = t('个人资料已更新');
+    } catch (err) { error.textContent = err.message; }
+    finally { button.disabled = false; }
+  });
+  const password = document.getElementById('password-form');
+  password.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const error = document.getElementById('password-error');
+    const button = password.querySelector('button[type="submit"]');
+    error.textContent = '';
+    const body = Object.fromEntries(new FormData(password));
+    if (body.new_password !== body.confirm_password) {
+      error.textContent = t('两次输入的新密码不一致');
+      return;
+    }
+    button.disabled = true;
+    try {
+      await api('/api/v1/auth/password', { method: 'POST', body });
+      password.reset();
+      location.href = '/login?password_changed=1';
+    } catch (err) { error.textContent = err.message; }
+    finally { button.disabled = false; }
+  });
+})();
+</script>
+{% endblock %}

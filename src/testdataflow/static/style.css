@@ -103,6 +103,8 @@ code, .mono { font-family: var(--mono); }
 .brand-text { display: flex; flex-direction: column; line-height: 1.2; }
 .brand-name { font-weight: 700; font-size: 15px; letter-spacing: .01em; }
 .brand-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+.product-version { font-size: 11px; white-space: nowrap; }
+.sidebar .product-version { color: #a5b4fc; margin-top: 4px; }
 .sidebar-nav { padding: 6px 12px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; flex: 1; }
 .nav-label {
   font-size: 11px;
@@ -186,6 +188,27 @@ code, .mono { font-family: var(--mono); }
 .user-role { font-size: 11px; color: #94a3b8; }
 .sidebar-logout { color: #94a3b8; }
 .sidebar-logout:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+
+.sidebar-profile { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 6px; margin: -6px; border-radius: 9px; text-decoration: none; }
+.sidebar-profile:hover, .sidebar-profile.active { background: rgba(255, 255, 255, .08); }
+.sidebar-profile:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 2px; }
+.profile-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; max-width: 1120px; align-items: start; }
+.profile-card { padding: 26px; min-width: 0; }
+.profile-card h2 { margin: 0; font-size: 18px; }
+.profile-card h3 { margin: 0 0 4px; font-size: 15px; }
+.profile-card p { line-height: 1.6; }
+.profile-identity { display: flex; gap: 14px; align-items: center; padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
+.profile-identity p { margin: 5px 0 0; overflow-wrap: anywhere; }
+.profile-avatar { width: 52px; height: 52px; font-size: 22px; }
+.profile-side { display: grid; gap: 22px; min-width: 0; }
+.profile-section-heading { display: flex; align-items: center; gap: 9px; }
+.profile-status { color: var(--success); font-size: 13px; }
+.profile-status:empty { display: none; }
+.profile-about { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 24px; margin: 20px 0 0; font-size: 13px; }
+.profile-about dt { color: var(--muted); }
+.profile-about dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+@media (max-width: 1100px) { .profile-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .profile-card { padding: 20px; } }
 
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar {

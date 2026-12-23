@@ -114,6 +114,9 @@ async def localized_validation_error(request: Request, exc: RequestValidationErr
         field = ".".join(str(part) for part in error["loc"] if part not in ("body", "query", "path"))
         messages.append(f"{field}: {text}" if field else text)
     payload = json.loads(response.body)
+    for detail in payload.get("detail", []):
+        if any("password" in str(part).lower() for part in detail.get("loc", [])):
+            detail.pop("input", None)
     payload["message"] = "; ".join(messages)
     response.body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     response.headers["content-length"] = str(len(response.body))
