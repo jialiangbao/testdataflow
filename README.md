@@ -8,6 +8,7 @@
 [![GitHub forks](https://img.shields.io/github/forks/jialiangbao/testdataflow?style=social)](https://github.com/jialiangbao/testdataflow/network/members)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/jialiangbao/testdataflow/pulls)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/jialiangbao/testdataflow?display_name=tag)](https://github.com/jialiangbao/testdataflow/releases)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![SQLite](https://img.shields.io/badge/SQLite-embedded-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
@@ -154,7 +155,32 @@ flowchart LR
 
 ## 快速开始
 
-### 方式一：Docker Compose（推荐）
+### 方式一：预构建 Docker 镜像（最快）
+
+需要 Docker Engine。镜像发布在 GitHub Container Registry：
+
+```bash
+git clone https://github.com/jialiangbao/testdataflow.git
+cd testdataflow
+cp .env.example .env
+# 编辑 .env，至少设置 TDF_SECRET_KEY 和 TDF_ADMIN_PASSWORD
+
+docker run -d --name testdataflow \
+  --restart unless-stopped \
+  --env-file .env \
+  -p 8000:8000 \
+  -e TDF_DATABASE_URL=sqlite:////app/data/testdataflow.db \
+  -e TDF_HOST=0.0.0.0 \
+  -e TDF_PORT=8000 \
+  -v tdf_data:/app/data \
+  ghcr.io/jialiangbao/testdataflow:0.1.0
+```
+
+打开 **http://127.0.0.1:8000**，使用 `.env` 中配置的管理员账号登录。
+
+> 也可以先执行 `docker pull ghcr.io/jialiangbao/testdataflow:0.1.0` 单独拉取镜像。升级时替换镜像标签并保留 `tdf_data` 卷即可。
+
+### 方式二：Docker Compose 从源码构建
 
 需要 Docker Engine 与 Docker Compose。
 
@@ -198,7 +224,7 @@ curl --fail http://127.0.0.1:8000/health
 
 > `.env.example` 中的默认密码只用于本地体验；部署到共享网络或公网前必须替换 `TDF_SECRET_KEY` 和管理员密码。Windows 用户可以用 `Copy-Item .env.example .env` 代替 `cp`。
 
-### 方式二：本地运行
+### 方式三：本地运行
 
 环境要求：Python **3.12 或更高版本**、[uv](https://docs.astral.sh/uv/)、Git。
 
@@ -531,7 +557,6 @@ uv run pytest -q
 
 当前版本为 `0.1.0`，以下方向来自实际使用需求，欢迎在 Issues 中投票或补充：
 
-- 发布官方 Docker 镜像和版本化 Release
 - 增加 GitHub Actions、GitLab CI 示例模板
 - 用例与结果的 CSV 导入导出
 - 可选的 Allure 报告附件归档与聚合

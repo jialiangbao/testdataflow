@@ -8,6 +8,7 @@
 [![GitHub forks](https://img.shields.io/github/forks/jialiangbao/testdataflow?style=social)](https://github.com/jialiangbao/testdataflow/network/members)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/jialiangbao/testdataflow/pulls)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/jialiangbao/testdataflow?display_name=tag)](https://github.com/jialiangbao/testdataflow/releases)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![SQLite](https://img.shields.io/badge/SQLite-embedded-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
@@ -154,7 +155,32 @@ Assign separate keys to Jenkins, automation scripts, and reporting services. The
 
 ## Quick Start
 
-### Option 1: Docker Compose (recommended)
+### Option 1: Prebuilt Docker Image (fastest)
+
+Docker Engine is required. Images are published to GitHub Container Registry:
+
+```bash
+git clone https://github.com/jialiangbao/testdataflow.git
+cd testdataflow
+cp .env.example .env
+# Edit .env and set at least TDF_SECRET_KEY and TDF_ADMIN_PASSWORD
+
+docker run -d --name testdataflow \
+  --restart unless-stopped \
+  --env-file .env \
+  -p 8000:8000 \
+  -e TDF_DATABASE_URL=sqlite:////app/data/testdataflow.db \
+  -e TDF_HOST=0.0.0.0 \
+  -e TDF_PORT=8000 \
+  -v tdf_data:/app/data \
+  ghcr.io/jialiangbao/testdataflow:0.1.0
+```
+
+Open **http://127.0.0.1:8000** and sign in with the administrator credentials configured in `.env`.
+
+> You can also run `docker pull ghcr.io/jialiangbao/testdataflow:0.1.0` separately. When upgrading, change the image tag and keep the `tdf_data` volume.
+
+### Option 2: Docker Compose from Source
 
 Docker Engine and Docker Compose are required.
 
@@ -198,7 +224,7 @@ Open **http://127.0.0.1:8000** and sign in with the administrator credentials co
 
 > The default passwords in `.env.example` are for local evaluation only. Replace `TDF_SECRET_KEY` and the administrator password before exposing the service to a shared network or the internet. On Windows, use `Copy-Item .env.example .env` instead of `cp`.
 
-### Option 2: Run Locally
+### Option 3: Run Locally
 
 Requirements: Python **3.12 or later**, [uv](https://docs.astral.sh/uv/), and Git.
 
@@ -531,7 +557,6 @@ uv run pytest -q
 
 The current version is `0.1.0`. The following directions come from practical usage needs; feedback and votes are welcome in Issues:
 
-- Publish an official Docker image and versioned releases
 - Add GitHub Actions and GitLab CI starter templates
 - CSV import and export for cases and results
 - Optional Allure report attachment archiving and aggregation
