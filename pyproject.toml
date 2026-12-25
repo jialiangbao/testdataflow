@@ -24,6 +24,7 @@ dev = [
 
 [project.scripts]
 tdf = "testdataflow.cli:main"
+tdf-mcp = "testdataflow.mcp_server:main"
 
 [build-system]
 requires = ["hatchling"]

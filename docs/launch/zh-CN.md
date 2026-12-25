@@ -99,6 +99,26 @@ https://github.com/jialiangbao/autotest-testdataflow
 
 ![用例库界面](https://github.com/jialiangbao/testdataflow/blob/main/assets/screenshots/case-library.png?raw=true)
 
+### 6. 内置只读 MCP Server，接入 AI Agent
+
+TestDataFlow 现在内置了一个零额外依赖、只读的 MCP Server（`tdf-mcp`），可以直接接入 Claude Code、Claude Desktop、Cursor 等支持 MCP 的 AI 客户端：
+
+- `get_failure_context`：一次读取运行汇总、失败/错误结果、堆栈、stdout/stderr，并匹配用例库中的相关用例
+- `get_quality_trend`：按时间顺序返回通过率趋势、平均/最佳/最差运行
+- `get_failure_trends`：找出最近多次运行中反复失败的测试
+- 只需要 `read` 权限的 API Key，不会修改任何测试数据
+
+配置方式：
+
+```bash
+claude mcp add testdataflow \
+  -e TDF_BASE_URL=http://127.0.0.1:8000 \
+  -e TDF_API_KEY=<your-read-api-key> \
+  -- uv run --project /path/to/testdataflow tdf-mcp
+```
+
+完整说明见仓库 `docs/mcp.md`。这让 AI Agent 不只是“理论上能接入”，而是可以直接读取真实失败上下文并给出修复建议，也可以基于多项目测试运行做质量趋势分析。
+
 ## 和同类项目怎么选
 
 | 项目 | 更适合的场景 |
@@ -148,13 +168,13 @@ TestDataFlow 目前还是 `0.1.0`，功能会围绕真实使用反馈继续迭�
 
 ### 朋友圈 / 群聊
 
-> 我用 FastAPI + SQLite 做了 TestDataFlow 轻量测试数据中心，并配套了 autotest-testdataflow 自动化项目：pytest + Playwright 用例通过 Jenkins 定时任务或手动选例执行，自动同步用例、上传 JUnit/Allure 结果并按版本留存测试数据；支持手工用例库、API Key、中英文界面和 Docker 一键部署，用例结束后自动清理生成项目。接入 AI Agent 后，可读取失败结果、日志与用例上下文，辅助定位并修复自动化用例；结合多项目海量测试数据做 AI 统计，生成产品质量趋势图，形成从自动化执行、数据沉淀到 AI 分析修复的闭环。已以 Apache-2.0 开源并发布 v0.1.0，欢迎试用拍砖：
+> 我用 FastAPI + SQLite 做了 TestDataFlow 轻量测试数据中心，并配套了 autotest-testdataflow 自动化项目：pytest + Playwright 用例通过 Jenkins 定时任务或手动选例执行，自动同步用例、上传 JUnit/Allure 结果并按版本留存测试数据；支持手工用例库、API Key、中英文界面和 Docker 一键部署，用例结束后自动清理生成项目。并内置只读 MCP Server（tdf-mcp），AI Agent 可直接读取失败结果、日志、用例上下文和多项目测试数据，辅助定位与修复自动化用例，并生成产品质量趋势图，形成从自动化执行、数据沉淀到 AI 分析修复的闭环。已以 Apache-2.0 开源并发布 v0.1.0，欢迎试用拍砖：
 > https://github.com/jialiangbao/testdataflow
 > https://github.com/jialiangbao/autotest-testdataflow
 
 ### 更短版本（适合群聊 / 评论）
 
-> TestDataFlow + autotest-testdataflow：FastAPI + SQLite 轻量测试数据中心，配套 pytest/Playwright + Jenkins 自动化回归；统一存储手工用例、CI/定时任务 JUnit/JSON 结果，自动同步用例与上传 Allure 报告，并清理测试生成项目。接入 AI Agent 后可读取失败上下文、辅助修复自动化用例，汇总多项目数据生成产品质量趋势图。Apache-2.0 开源，v0.1.0 已发布，欢迎试用：
+> TestDataFlow + autotest-testdataflow：FastAPI + SQLite 轻量测试数据中心，配套 pytest/Playwright + Jenkins 自动化回归；统一存储手工用例、CI/定时任务 JUnit/JSON 结果，自动同步用例与上传 Allure 报告，并清理测试生成项目。内置只读 MCP Server（tdf-mcp），AI Agent 可直接读取失败上下文、辅助修复自动化用例，汇总多项目数据生成产品质量趋势图。Apache-2.0 开源，v0.1.0 已发布，欢迎试用：
 > https://github.com/jialiangbao/testdataflow
 > https://github.com/jialiangbao/autotest-testdataflow
 

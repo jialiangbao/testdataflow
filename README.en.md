@@ -77,6 +77,7 @@ flowchart LR
 | Access management | User login, session authentication, and API keys with `read` / `write` scopes, copy, and revocation |
 | Profile and security | Update display name, email, and password; password changes revoke existing login sessions; product version appears on the login page and workspace |
 | Bilingual and responsive | Persistent Simplified Chinese / English switching on the login page and workspace; desktop and mobile layouts |
+| AI agent integration | Built-in read-only MCP server (`tdf-mcp`) exposing failed results, logs, matched cases, and quality trends to AI clients |
 | Deployment and operations | Docker Compose, persistent data volumes, a health endpoint, and administrator CLI commands |
 
 ### Statistics and Behavior
@@ -419,6 +420,34 @@ The [autotest-testdataflow](https://github.com/jialiangbao/autotest-testdataflow
 - JUnit upload and browsable Allure reports in Jenkins
 - Versioned and timestamped test run names
 
+## MCP Server (AI Agent Integration)
+
+The repository includes a zero-dependency, read-only MCP server (`tdf-mcp`) so MCP-capable AI clients such as Claude Code, Claude Desktop, and Cursor can read TestDataFlow runs, failure logs, and cases for failure triage, test-fix suggestions, and quality trend analysis.
+
+- `get_failure_context` returns a run summary, failed/error results, tracebacks, stdout/stderr, and matching cases in one call
+- `get_quality_trend` returns chronological pass-rate changes; `get_failure_trends` finds tests that fail repeatedly across runs
+- Read-only: only an API key with the `read` scope is needed; no test data is modified
+- Uses only the Python standard library for stdio JSON-RPC, with no extra packages to install
+
+Quick start:
+
+```bash
+export TDF_BASE_URL="http://127.0.0.1:8000"
+export TDF_API_KEY="<your-read-api-key>"
+uv run --project /path/to/testdataflow tdf-mcp
+```
+
+Connect Claude Code:
+
+```bash
+claude mcp add testdataflow \
+  -e TDF_BASE_URL=http://127.0.0.1:8000 \
+  -e TDF_API_KEY=<your-read-api-key> \
+  -- uv run --project /path/to/testdataflow tdf-mcp
+```
+
+Then ask the AI to “analyze the latest failed run for project 1 and suggest fixes using the case repository” or “analyze pass rates and recurring failures across the last 10 runs.” See [docs/mcp.en.md](docs/mcp.en.md) for the full tool list, Claude Desktop configuration, and security boundaries.
+
 ## How It Compares
 
 TestDataFlow does not try to replace every heavy test platform. It focuses on one practical entry point: **lightweight self-hosting + cases and results in one place + fast CI integration**.
@@ -544,6 +573,7 @@ uv run pytest -q
 │   ├── junit.py      # JUnit XML parsing
 │   ├── security.py   # Password, session, and API key handling
 │   ├── web.py        # Page routes
+│   ├── mcp_server.py # Read-only MCP server for AI agents
 │   └── cli.py        # CLI entry point
 ├── tests/            # Regression tests
 ├── assets/           # README demo screenshots

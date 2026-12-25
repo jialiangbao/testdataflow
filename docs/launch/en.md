@@ -87,6 +87,24 @@ There is also a companion automation repository with pytest, Playwright, Jenkins
 
 https://github.com/jialiangbao/autotest-testdataflow
 
+## MCP server for AI agents
+
+TestDataFlow now includes a zero-dependency, read-only MCP server (`tdf-mcp`) that connects Claude Code, Claude Desktop, Cursor, and other MCP-capable clients to real test data:
+
+- `get_failure_context`: returns the run summary, failed/error results, tracebacks, stdout/stderr, and heuristically matched cases from the case repository
+- `get_quality_trend`: returns chronological pass-rate trends, average, best, and worst runs
+- `get_failure_trends`: finds tests that fail repeatedly across recent runs
+- Requires only a `read`-scope API key and never modifies test data
+
+```bash
+claude mcp add testdataflow \
+  -e TDF_BASE_URL=http://127.0.0.1:8000 \
+  -e TDF_API_KEY=<your-read-api-key> \
+  -- uv run --project /path/to/testdataflow tdf-mcp
+```
+
+See `docs/mcp.en.md` for the full tool list and Claude Desktop configuration. This turns AI agents from a vague roadmap item into something you can run against real failures today.
+
 ## Who is it for?
 
 - Small QA teams or solo developers who want a self-hosted test case and result center
@@ -116,7 +134,7 @@ Hi HN,
 
 I built TestDataFlow, a small self-hosted test data center for teams that keep manual cases and CI test results in separate places.
 
-It combines a module-based case repository, manual test runs, JUnit XML / JSON result ingestion, API keys, pass-rate analysis, and bilingual UI in one FastAPI + SQLite app. The default Docker Compose setup has no external services; there is also a prebuilt GHCR image.
+It combines a module-based case repository, manual test runs, JUnit XML / JSON result ingestion, API keys, pass-rate analysis, and bilingual UI in one FastAPI + SQLite app. It also ships a read-only MCP server (`tdf-mcp`) so AI agents can pull failed results, logs, matched cases, and quality trends directly from TestDataFlow. The default Docker Compose setup has no external services; there is also a prebuilt GHCR image.
 
 It is Apache-2.0 licensed. I would be grateful for feedback on the data model, deployment footprint, and CI integration workflow. The repo is here: https://github.com/jialiangbao/testdataflow
 
@@ -132,7 +150,7 @@ Use these as starting points and follow each subreddit's self-promotion rules.
 
 I wanted a small self-hosted place for manual test cases and JUnit/JSON CI results that did not require running Elasticsearch, a message queue, or a multi-service stack. TestDataFlow is a single FastAPI app with SQLite by default, Docker Compose support, and a v0.1.0 GHCR image.
 
-It includes a module-based case repository, manual runs, JUnit/JSON import, API keys, pass-rate summaries, and failure details/logs. It is not a full ALM platform; the goal is lightweight self-hosting.
+It includes a module-based case repository, manual runs, JUnit/JSON import, API keys, pass-rate summaries, failure details/logs, and a read-only MCP server for AI-agent failure analysis. It is not a full ALM platform; the goal is lightweight self-hosting.
 
 Repo: https://github.com/jialiangbao/testdataflow
 
@@ -146,7 +164,7 @@ I would appreciate feedback on deployment ergonomics, backup/upgrade workflow, a
 
 Sharing a project I built for a common test workflow problem: manual cases live in one place, automated results in another, and answering basic questions requires checking several tools.
 
-TestDataFlow is an Apache-2.0 FastAPI + SQLite app with a case repository, manual runs, JUnit XML/JSON result ingestion, failure/log details, pass rates excluding skipped results, and API keys for CI. It ships with Docker Compose and a prebuilt image.
+TestDataFlow is an Apache-2.0 FastAPI + SQLite app with a case repository, manual runs, JUnit XML/JSON result ingestion, failure/log details, pass rates excluding skipped results, API keys for CI, and a read-only MCP server for AI-agent failure triage and quality trends. It ships with Docker Compose and a prebuilt image.
 
 Repo and screenshots: https://github.com/jialiangbao/testdataflow
 

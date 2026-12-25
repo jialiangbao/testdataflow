@@ -77,6 +77,7 @@ flowchart LR
 | 访问管理 | 用户登录、会话认证、带 `read` / `write` 权限范围的 API Key，支持复制与撤销 |
 | 个人资料与安全 | 修改显示名称、邮箱和密码；修改密码后撤销已有登录会话；登录页和工作区展示产品版本 |
 | 中英双语与响应式 | 登录页与工作区可切换简体中文、English；适配桌面和手机屏幕，自动保存语言偏好 |
+| AI Agent 集成 | 内置只读 MCP Server（`tdf-mcp`），让 AI 客户端读取失败结果、日志、匹配用例和质量趋势 |
 | 部署与运维 | Docker Compose、持久化数据卷、健康检查接口、管理员命令行工具 |
 
 ### 统计口径
@@ -419,6 +420,34 @@ API 中的 `folder` / `folder_id` 对应界面上的**所属模块**。
 - 上传 JUnit/Allure 报告并在 Jenkins 中生成 Allure 报告
 - 按产品版本和时间命名测试运行
 
+## MCP Server（AI Agent 集成）
+
+仓库内置了一个零额外依赖、只读的 MCP Server（`tdf-mcp`），让 Claude Code、Claude Desktop、Cursor 等支持 MCP 的 AI Agent 直接读取 TestDataFlow 的测试运行、失败日志和用例库，用于失败归因、自动化用例修复建议和质量趋势分析。
+
+- 一次调用 `get_failure_context` 获取运行汇总、失败/错误结果、堆栈、stdout/stderr 和匹配到的用例
+- `get_quality_trend` 按时间顺序返回通过率变化；`get_failure_trends` 找出跨运行反复失败的测试
+- 只读：只需要 `read` 权限的 API Key，不会修改测试数据
+- 仅用 Python 标准库实现 stdio JSON-RPC，不需要安装额外依赖
+
+快速启动：
+
+```bash
+export TDF_BASE_URL="http://127.0.0.1:8000"
+export TDF_API_KEY="<your-read-api-key>"
+uv run --project /path/to/testdataflow tdf-mcp
+```
+
+接入 Claude Code：
+
+```bash
+claude mcp add testdataflow \
+  -e TDF_BASE_URL=http://127.0.0.1:8000 \
+  -e TDF_API_KEY=<your-read-api-key> \
+  -- uv run --project /path/to/testdataflow tdf-mcp
+```
+
+之后可以直接让 AI 分析：“读取项目 1 最近一次失败运行，结合用例库给出修复建议”，或者“分析最近 10 次运行的通过率和反复失败测试”。完整工具列表、Claude Desktop 配置和安全边界见 [docs/mcp.md](docs/mcp.md)。
+
 ## 与同类项目对比
 
 TestDataFlow 不试图替代所有重型测试平台，而是专注“**轻量自托管 + 用例与结果统一 + 快速接入 CI**”这一个切入点。
@@ -544,6 +573,7 @@ uv run pytest -q
 │   ├── junit.py      # JUnit XML 解析
 │   ├── security.py   # 密码、会话与 API Key 处理
 │   ├── web.py        # 页面路由
+│   ├── mcp_server.py # 只读 MCP Server（AI Agent 集成）
 │   └── cli.py        # 命令行入口
 ├── tests/            # 回归测试
 ├── assets/           # README 演示截图

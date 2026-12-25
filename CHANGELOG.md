@@ -2,6 +2,13 @@
 
 All notable changes to TestDataFlow are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Read-only MCP server (`tdf-mcp`) for AI agents, with failure context (logs + matched cases), quality trends, recurring failure analysis, and case search
+- Chinese and English MCP server documentation with Claude Code and Claude Desktop setup examples
+
 ## [0.1.0] - 2026-12-23
 
 ### Added
