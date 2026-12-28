@@ -8,13 +8,14 @@
 {% endblock %}
 {% block topbar_actions %}
 <button class="btn" data-open-dialog="import-dialog">{{ icon('upload') }} {{ _('导入 JUnit 结果') }}</button>
+<a class="btn ghost" href="/projects/{{ project.id }}/integrations">{{ icon('link') }} {{ _('CI 接入说明') }}</a>
 <button class="btn primary" data-open-dialog="run-create-dialog">{{ icon('plus') }} {{ _('新建测试运行') }}</button>
 {% endblock %}
 {% block content %}
 <div class="page-heading">
   <div>
     <h1>{{ _('测试运行') }}</h1>
-    <p class="muted">{{ _('共 {total} 次运行 · 直接导入 JUnit 结果，无需用例映射', total=total) }}</p>
+    <p class="muted">{{ _('共 {total} 次运行 · 手工新建、导入已有报告，或配置 CI 自动上报', total=total) }}</p>
   </div>
   <form method="get" class="search-box" action="/projects/{{ project.id }}/runs">
     {{ icon('search') }}
@@ -35,6 +36,7 @@
           <h2>{{ run.name }}</h2>
           <div class="run-row-meta">
             <span class="badge type">{{ _(run.run_type) }}</span>
+            {% if run.product_version %}<span class="badge version">{{ _('版本 {version}', version=run.product_version) }}</span>{% else %}<span class="badge version unspecified">{{ _('未指定版本') }}</span>{% endif %}
             <span class="badge status-{{ run.status|lower }}">{{ _(run.status) }}</span>
             <span class="muted small">{{ icon('clock') }} {{ run.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
             {% if run.completed_at %}<span class="muted small">{{ _('完成于 {time}', time=run.completed_at.strftime('%m-%d %H:%M')) }}</span>{% endif %}
@@ -100,6 +102,9 @@
       <label class="field"><span>{{ _('运行名称') }} <em>*</em></span>
         <input name="name" required placeholder="{{ _('如 {name}', name=project.key ~ '--0.3.26-Scheduled-20261221') }}">
       </label>
+      <label class="field"><span>{{ _('产品版本') }}</span>
+        <input name="product_version" maxlength="128" placeholder="{{ _('如 {name}', name='0.3.26') }}">
+      </label>
       <label class="field"><span>{{ _('备注') }}</span>
         <textarea name="note" rows="3" placeholder="{{ _('可选') }}"></textarea>
       </label>
@@ -146,6 +151,9 @@
       <label class="field"><span>{{ _('新运行名称') }}</span>
         <input name="name" placeholder="{{ _('留空则追加到下方选择的已有运行') }}">
       </label>
+      <label class="field"><span>{{ _('产品版本') }}</span>
+        <input name="product_version" maxlength="128" placeholder="{{ _('如 {name}', name='0.3.26') }}">
+      </label>
       <label class="field"><span>{{ _('或追加到已有运行') }}</span>
         <select name="run_id">
           <option value="">{{ _('不追加（按上方名称新建/更新）') }}</option>
@@ -177,6 +185,7 @@
         method: 'POST',
         body: {
           name: runForm.elements.name.value.trim(),
+          product_version: runForm.elements.product_version.value.trim() || null,
           note: runForm.elements.note.value.trim() || null,
           selected_case_ids: runCasePicker.getSelected(),
         },

@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('CI 接入说明') }} · {{ project.name }} · TestDataFlow{% endblock %}
+{% block breadcrumbs %}
+<a href="/">{{ _('项目') }}</a><span class="crumb-sep">/</span>
+<a href="/projects/{{ project.id }}">{{ project.name }}</a><span class="crumb-sep">/</span>
+<a href="/projects/{{ project.id }}/runs">{{ _('测试运行') }}</a><span class="crumb-sep">/</span>
+<span class="crumb-current">{{ _('CI 接入说明') }}</span>
+{% endblock %}
+{% block topbar_actions %}
+<a class="btn" href="/projects/{{ project.id }}/runs">{{ icon('arrow-left') }} {{ _('返回测试运行') }}</a>
+<a class="btn" href="/tokens">{{ icon('key') }} {{ _('管理 API Keys') }}</a>
+{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>{{ _('CI 接入说明') }}</h1>
+    <p class="muted">{{ _('为 {project} 导入 JUnit 测试结果', project=project.name) }}</p>
+  </div>
+</div>
+
+<div class="callout integration-callout">
+  {{ icon('link') }}
+  <div>
+    <strong>{{ _('快速开始') }}</strong>
+    <p class="muted small">{{ _('创建或使用具有 write 权限的 API Key，并在 CI 的密钥管理中保存为 TDF_API_KEY。不要把密钥写入代码仓库。') }}</p>
+    <div class="integration-facts">
+      <span><strong>{{ _('项目 ID') }}</strong><code>{{ project.id }}</code></span>
+      <span class="integration-endpoint-fact"><strong>{{ _('导入接口路径') }}</strong><div class="integration-endpoint"><code>/api/v1/projects/{{ project.id }}/runs/import</code><button type="button" class="btn small" data-copy-url="/api/v1/projects/{{ project.id }}/runs/import">{{ icon('copy') }} {{ _('复制完整地址') }}</button></div></span>
+      <span><strong>{{ _('认证请求头') }}</strong><code>Authorization: Bearer $TDF_API_KEY</code></span>
+    </div>
+    <p class="muted small integration-address-help">{{ _('复制完整地址时会使用当前浏览器访问的主机地址。') }}</p>
+  </div>
+</div>
+
+<section class="card integration-card">
+  <div class="integration-tabs" role="tablist" aria-label="{{ _('CI 平台') }}">
+    <button type="button" class="integration-tab active" role="tab" id="ci-tab-generic" aria-controls="ci-panel-generic" aria-selected="true" data-ci-tab="generic">{{ _('通用 API') }}</button>
+    <button type="button" class="integration-tab" role="tab" id="ci-tab-jenkins" aria-controls="ci-panel-jenkins" aria-selected="false" tabindex="-1" data-ci-tab="jenkins">Jenkins</button>
+    <button type="button" class="integration-tab" role="tab" id="ci-tab-gitlab" aria-controls="ci-panel-gitlab" aria-selected="false" tabindex="-1" data-ci-tab="gitlab">GitLab CI</button>
+    <button type="button" class="integration-tab" role="tab" id="ci-tab-github" aria-controls="ci-panel-github" aria-selected="false" tabindex="-1" data-ci-tab="github">GitHub Actions</button>
+  </div>
+
+  <section class="integration-panel" id="ci-panel-generic" role="tabpanel" aria-labelledby="ci-tab-generic" data-ci-panel="generic">
+    <div class="integration-panel-heading">
+      <div><h2>{{ _('通用 API') }}</h2><p class="muted small">{{ _('任何能够生成 JUnit XML 并调用 HTTP API 的 CI 都可以使用此方式。') }}</p></div>
+    </div>
+    <div class="code-heading"><span>{{ _('测试完成后上传报告') }}</span><button type="button" class="btn small" data-copy-code="ci-code-generic">{{ icon('copy') }} {{ _('复制示例') }}</button></div>
+    <pre class="code-block integration-code" id="ci-code-generic"><code>curl --fail-with-body \\
+  "$TDF_URL/api/v1/projects/$TDF_PROJECT_ID/runs/import" \\
+  -H "Authorization: Bearer $TDF_API_KEY" \\
+  --form-string "name=${RUN_NAME}" \\
+  --form-string "product_version=${PRODUCT_VERSION}" \\
+  --form-string "metadata={\"ci_provider\":\"generic\",\"build_number\":\"${BUILD_NUMBER}\"}" \\
+  --form "files=@test-results/junit.xml;type=application/xml"</code></pre>
+    <p class="muted small integration-help">{{ _('在 CI 中设置 TDF_URL、TDF_PROJECT_ID、TDF_API_KEY、PRODUCT_VERSION、RUN_NAME 和 BUILD_NUMBER。若一次上传多个 JUnit 文件，可重复添加 files 字段。') }}</p>
+  </section>
+
+  <section class="integration-panel" id="ci-panel-jenkins" role="tabpanel" aria-labelledby="ci-tab-jenkins" data-ci-panel="jenkins" hidden>
+    <div class="integration-panel-heading">
+      <div><h2>Jenkins</h2><p class="muted small">{{ _('将 API Key 保存到 Jenkins Credentials，并在流水线结束阶段上传报告。') }}</p></div>
+    </div>
+    <div class="code-heading"><span>{{ _('Declarative Pipeline 示例') }}</span><button type="button" class="btn small" data-copy-code="ci-code-jenkins">{{ icon('copy') }} {{ _('复制示例') }}</button></div>
+    <pre class="code-block integration-code" id="ci-code-jenkins"><code>post {
+  always {
+    withCredentials([string(credentialsId: 'testdataflow-api-key', variable: 'TDF_API_KEY')]) {
+      sh '''
+        curl --fail-with-body \\
+          "$TDF_URL/api/v1/projects/$TDF_PROJECT_ID/runs/import" \\
+          -H "Authorization: Bearer $TDF_API_KEY" \\
+          --form-string "name=${JOB_NAME} #${BUILD_NUMBER}" \\
+          --form-string "product_version=${PRODUCT_VERSION}" \\
+          --form-string "metadata={\"ci_provider\":\"jenkins\",\"build_number\":\"${BUILD_NUMBER}\"}" \\
+          --form "files=@test-results/junit.xml;type=application/xml"
+      '''
+    }
+  }
+}</code></pre>
+    <p class="muted small integration-help">{{ _('在 Jenkins 环境中设置 TDF_URL、TDF_PROJECT_ID 和 PRODUCT_VERSION；将 junit 文件路径改成实际报告路径。post always 会在测试成功或失败后执行上传步骤。') }}</p>
+  </section>
+
+  <section class="integration-panel" id="ci-panel-gitlab" role="tabpanel" aria-labelledby="ci-tab-gitlab" data-ci-panel="gitlab" hidden>
+    <div class="integration-panel-heading">
+      <div><h2>GitLab CI</h2><p class="muted small">{{ _('在项目或群组 CI/CD Variables 中保存 API Key，建议启用 Masked。') }}</p></div>
+    </div>
+    <div class="code-heading"><span>{{ _('gitlab-ci.yml 示例') }}</span><button type="button" class="btn small" data-copy-code="ci-code-gitlab">{{ icon('copy') }} {{ _('复制示例') }}</button></div>
+    <pre class="code-block integration-code" id="ci-code-gitlab"><code>test:
+  stage: test
+  script:
+    - pytest --junitxml=test-results/junit.xml
+  after_script:
+    - |
+      if [ -f test-results/junit.xml ]; then
+        curl --fail-with-body \\
+          "$TDF_URL/api/v1/projects/$TDF_PROJECT_ID/runs/import" \\
+          -H "Authorization: Bearer $TDF_API_KEY" \\
+          --form-string "name=${CI_PROJECT_NAME} #${CI_PIPELINE_ID}" \\
+          --form-string "product_version=${PRODUCT_VERSION}" \\
+          --form-string "metadata={\"ci_provider\":\"gitlab-ci\",\"build_number\":\"${CI_PIPELINE_ID}\"}" \\
+          --form "files=@test-results/junit.xml;type=application/xml"
+      fi</code></pre>
+    <p class="muted small integration-help">{{ _('在 GitLab CI/CD Variables 中设置 TDF_URL、TDF_PROJECT_ID、TDF_API_KEY 和 PRODUCT_VERSION。按实际项目替换 pytest 命令与 JUnit 文件路径。') }}</p>
+  </section>
+
+  <section class="integration-panel" id="ci-panel-github" role="tabpanel" aria-labelledby="ci-tab-github" data-ci-panel="github" hidden>
+    <div class="integration-panel-heading">
+      <div><h2>GitHub Actions</h2><p class="muted small">{{ _('将 API Key 添加为 GitHub Actions Secret，并在报告上传步骤使用 always()。') }}</p></div>
+    </div>
+    <div class="code-heading"><span>{{ _('Workflow 示例') }}</span><button type="button" class="btn small" data-copy-code="ci-code-github">{{ icon('copy') }} {{ _('复制示例') }}</button></div>
+    <pre class="code-block integration-code" id="ci-code-github"><code>{% raw %} - name: Upload TestDataFlow results
+   if: always()
+   env:
+     TDF_URL: ${{ vars.TDF_URL }}
+     TDF_PROJECT_ID: ${{ vars.TDF_PROJECT_ID }}
+     TDF_API_KEY: ${{ secrets.TDF_API_KEY }}
+     PRODUCT_VERSION: ${{ vars.PRODUCT_VERSION }}
+   run: |
+     if [ -f test-results/junit.xml ]; then
+       curl --fail-with-body \
+         "$TDF_URL/api/v1/projects/$TDF_PROJECT_ID/runs/import" \
+         -H "Authorization: Bearer $TDF_API_KEY" \
+         --form-string "name=${GITHUB_WORKFLOW} #${GITHUB_RUN_NUMBER}" \
+         --form-string "product_version=${PRODUCT_VERSION}" \
+         --form-string "metadata={\"ci_provider\":\"github-actions\",\"build_number\":\"${GITHUB_RUN_ID}\"}" \
+         --form "files=@test-results/junit.xml;type=application/xml"
+     fi{% endraw %}</code></pre>
+    <p class="muted small integration-help">{{ _('在仓库 Settings → Secrets and variables → Actions 中配置 TDF_API_KEY Secret，以及 TDF_URL、TDF_PROJECT_ID、PRODUCT_VERSION Variables。调整测试命令和 JUnit 文件路径。') }}</p>
+  </section>
+</section>
+
+<div class="callout integration-callout">
+  {{ icon('file') }}
+  <div>
+    <strong>{{ _('导入说明') }}</strong>
+    <p class="muted small">{{ _('接口会创建或更新同名运行，并按 JUnit 用例标识幂等写入结果。product_version 是本次被测产品版本；构建号和 CI 平台信息放入 metadata。') }}</p>
+    <p class="muted small">{{ _('如果使用 JSON 结果接口，先调用创建运行 API 传入 product_version，再向该运行的 results 接口提交结果。') }}</p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const ciTabs = [...document.querySelectorAll('[data-ci-tab]')];
+  const ciPanels = [...document.querySelectorAll('[data-ci-panel]')];
+  ciTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const selected = tab.dataset.ciTab;
+      ciTabs.forEach((item) => {
+        const active = item === tab;
+        item.classList.toggle('active', active);
+        item.setAttribute('aria-selected', String(active));
+        item.tabIndex = active ? 0 : -1;
+      });
+      ciPanels.forEach((panel) => { panel.hidden = panel.dataset.ciPanel !== selected; });
+    });
+  });
+
+  async function copyIntegrationText(value) {
+    let input;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        input = document.createElement('textarea');
+        input.value = value;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        if (!document.execCommand('copy')) throw new Error(TDF.t('复制失败，请使用支持剪贴板的浏览器'));
+      }
+      return true;
+    } finally {
+      input?.remove();
+    }
+  }
+
+  document.querySelectorAll('[data-copy-code]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const code = document.getElementById(button.dataset.copyCode)?.innerText || '';
+      try {
+        await copyIntegrationText(code);
+        TDF.toast(TDF.t('示例已复制'), 'success');
+      } catch (err) {
+        TDF.toast(err.message, 'error');
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-copy-url]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const url = new URL(button.dataset.copyUrl, window.location.origin).toString();
+      try {
+        await copyIntegrationText(url);
+        TDF.toast(TDF.t('完整地址已复制'), 'success');
+      } catch (err) {
+        TDF.toast(err.message, 'error');
+      }
+    });
+  });
+</script>
+{% endblock %}

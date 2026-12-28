@@ -134,6 +134,11 @@ def create_run(
 ) -> RunOut:
     _get_project(db, project_id)
     metadata = dict(payload.metadata)
+    product_version = payload.product_version
+    if product_version is None:
+        legacy_version = metadata.get("product_version")
+        if isinstance(legacy_version, str):
+            product_version = legacy_version.strip() or None
     metadata["selected_case_ids"] = _validated_case_ids(
         db, project_id, payload.selected_case_ids
     )
@@ -141,6 +146,7 @@ def create_run(
         project_id=project_id,
         name=payload.name.strip(),
         run_type=payload.run_type,
+        product_version=product_version,
         status="OPEN",
         note=payload.note,
         allure_url=payload.allure_url,
@@ -174,12 +180,18 @@ def update_run(
     selected_case_ids = data.pop("selected_case_ids", None)
     if "name" in data and data["name"] is not None:
         run.name = data["name"].strip()
+    if "product_version" in data:
+        run.product_version = data["product_version"]
     if "note" in data:
         run.note = data["note"]
     if "allure_url" in data:
         run.allure_url = data["allure_url"]
     if "metadata" in data and data["metadata"] is not None:
         run.run_metadata = data["metadata"]
+        if "product_version" not in data and "product_version" in data["metadata"]:
+            legacy_version = data["metadata"]["product_version"]
+            if legacy_version is None or isinstance(legacy_version, str):
+                run.product_version = (legacy_version or "").strip() or None
     if selected_case_ids is not None:
         metadata = dict(run.run_metadata or {})
         metadata["selected_case_ids"] = _validated_case_ids(
@@ -224,12 +236,19 @@ async def import_junit(
     name: str | None = Form(default=None),
     run_id: int | None = Form(default=None),
     run_type: str = Form(default="JUNIT"),
+    product_version: str | None = Form(default=None, max_length=128),
     metadata: str | None = Form(default=None),
     db: Session = Depends(get_db),
     context: AuthContext = Depends(require_scope("write")),
 ) -> ImportResponse:
     """Import JUnit XML straight into a run. No case registration or ID mapping."""
     _get_project(db, project_id)
+    metadata_dict = _parse_metadata(metadata) if metadata else {}
+    resolved_version = (product_version or "").strip() or None
+    if resolved_version is None:
+        legacy_version = metadata_dict.get("product_version")
+        if isinstance(legacy_version, str):
+            resolved_version = legacy_version.strip() or None
     parsed: list[ParsedResult] = []
     for upload in files:
         data = await upload.read()
@@ -266,15 +285,18 @@ async def import_junit(
                 project_id=project_id,
                 name=run_name,
                 run_type=run_type,
+                product_version=resolved_version,
                 status="OPEN",
-                run_metadata=_parse_metadata(metadata),
+                run_metadata=metadata_dict,
                 created_by_id=context.user.id,
             )
             db.add(run)
             db.flush()
-        elif metadata and run.run_metadata in (None, {}):
-            run.run_metadata = _parse_metadata(metadata)
+        elif metadata_dict and run.run_metadata in (None, {}):
+            run.run_metadata = metadata_dict
 
+    if resolved_version is not None:
+        run.product_version = resolved_version
     imported, updated = upsert_results(db, run, parsed)
     return _import_response(db, run, imported, updated)
 

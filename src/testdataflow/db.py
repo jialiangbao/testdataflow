@@ -70,6 +70,18 @@ class Database:
                 conn.exec_driver_sql(
                     "ALTER TABLE api_tokens ADD COLUMN secret_encrypted VARCHAR(2048)"
                 )
+            run_columns = {
+                row[1] for row in conn.exec_driver_sql("PRAGMA table_info(test_runs)")
+            }
+            if run_columns and "product_version" not in run_columns:
+                conn.exec_driver_sql(
+                    "ALTER TABLE test_runs ADD COLUMN product_version VARCHAR(128)"
+                )
+            if run_columns:
+                conn.exec_driver_sql(
+                    "CREATE INDEX IF NOT EXISTS ix_test_runs_project_product_version "
+                    "ON test_runs (project_id, product_version)"
+                )
 
     def dispose(self) -> None:
         self.engine.dispose()

@@ -18,6 +18,7 @@
     <div class="run-hero-title">
       <h1>{{ run.name }}</h1>
       <span class="badge type">{{ _(run.run_type) }}</span>
+      {% if run.product_version %}<span class="badge version">{{ _('版本 {version}', version=run.product_version) }}</span>{% else %}<span class="badge version unspecified">{{ _('未指定版本') }}</span>{% endif %}
       <span class="badge status-{{ run.status|lower }}">{{ _(run.status) }}</span>
     </div>
     <div class="meta-line">
@@ -141,6 +142,7 @@
       <dl class="info-list">
         <dt>{{ _('类型') }}</dt><dd>{{ _(run.run_type) }}</dd>
         <dt>{{ _('状态') }}</dt><dd><span class="badge status-{{ run.status|lower }}">{{ _(run.status) }}</span></dd>
+        <dt>{{ _('产品版本') }}</dt><dd>{{ run.product_version or _('未指定版本') }}</dd>
         <dt>{{ _('总耗时') }}</dt><dd>{{ '%.1f'|format(summary.duration_ms / 1000) }} s</dd>
         <dt>{{ _('Allure 链接') }}</dt>
         <dd>
@@ -213,6 +215,9 @@
       <label class="field"><span>{{ _('运行名称') }} <em>*</em></span>
         <input name="name" required value="{{ run.name }}">
       </label>
+      <label class="field"><span>{{ _('产品版本') }}</span>
+        <input name="product_version" maxlength="128" value="{{ run.product_version or '' }}" placeholder="{{ _('如 {name}', name='0.3.26') }}">
+      </label>
       <label class="field"><span>{{ _('Allure 报告链接') }}</span>
         <input name="allure_url" type="url" value="{{ run.allure_url or '' }}" placeholder="https://...">
       </label>
@@ -244,6 +249,7 @@
         method: 'PATCH',
         body: {
           name: editForm.elements.name.value.trim(),
+          product_version: editForm.elements.product_version.value.trim() || null,
           allure_url: editForm.elements.allure_url.value.trim() || null,
           note: editForm.elements.note.value.trim() || null,
         },

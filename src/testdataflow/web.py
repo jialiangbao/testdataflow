@@ -25,7 +25,10 @@ TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR), context_processors=[template_context])
 templates.env.globals["app_version"] = __version__
 templates.env.globals["asset_version"] = hashlib.sha256(
-    b"".join((TEMPLATES_DIR.parent / "static" / name).read_bytes() for name in ("app.js", "style.css"))
+    b"".join(
+        (TEMPLATES_DIR.parent / "static" / name).read_bytes()
+        for name in ("app.js", "style.css", "testdataflow-icon.png")
+    )
 ).hexdigest()[:12]
 
 router = APIRouter(include_in_schema=False)
@@ -445,6 +448,24 @@ def runs_page(
     )
 
 
+@router.get("/projects/{project_id}/integrations", response_class=HTMLResponse)
+def integrations_page(project_id: int, request: Request, db: Session = Depends(get_db)):
+    user = _current_user(request, db)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    project = _project_or_404(db, project_id)
+    return templates.TemplateResponse(
+        request,
+        "integrations.html",
+        {
+            "user": user,
+            "active_project": project,
+            "nav_section": "runs",
+            "project": project,
+        },
+    )
+
+
 @router.get("/runs/{run_id}", response_class=HTMLResponse)
 def run_page(
     run_id: int,
@@ -559,8 +580,14 @@ def tokens_page(request: Request, db: Session = Depends(get_db)):
     if user.role != "admin":
         query = query.where(ApiToken.user_id == user.id)
     tokens = db.scalars(query.order_by(ApiToken.id.desc())).all()
+    projects = db.scalars(select(Project).order_by(Project.name)).all()
     return templates.TemplateResponse(
         request,
         "tokens.html",
-        {"user": user, "nav_section": "tokens", "tokens": tokens},
+        {
+            "user": user,
+            "nav_section": "tokens",
+            "tokens": tokens,
+            "projects": projects,
+        },
     )
