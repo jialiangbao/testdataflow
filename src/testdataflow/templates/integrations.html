@@ -19,19 +19,33 @@
   </div>
 </div>
 
-<div class="callout integration-callout">
-  {{ icon('link') }}
-  <div>
-    <strong>{{ _('快速开始') }}</strong>
-    <p class="muted small">{{ _('创建或使用具有 write 权限的 API Key，并在 CI 的密钥管理中保存为 TDF_API_KEY。不要把密钥写入代码仓库。') }}</p>
-    <div class="integration-facts">
-      <span><strong>{{ _('项目 ID') }}</strong><code>{{ project.id }}</code></span>
-      <span class="integration-endpoint-fact"><strong>{{ _('导入接口路径') }}</strong><div class="integration-endpoint"><code>/api/v1/projects/{{ project.id }}/runs/import</code><button type="button" class="btn small" data-copy-url="/api/v1/projects/{{ project.id }}/runs/import">{{ icon('copy') }} {{ _('复制完整地址') }}</button></div></span>
-      <span><strong>{{ _('认证请求头') }}</strong><code>Authorization: Bearer $TDF_API_KEY</code></span>
+<section class="integration-quickstart" aria-label="{{ _('快速开始') }}">
+  <div class="integration-quickstart-heading">
+    <span class="integration-quickstart-icon">{{ icon('link') }}</span>
+    <div class="integration-quickstart-copy">
+      <div class="integration-quickstart-title">
+        <h2>{{ _('快速开始') }}</h2>
+        <span class="integration-project-id">{{ _('项目 ID') }} <code>#{{ project.id }}</code></span>
+      </div>
+      <p class="muted small">{{ _('创建或使用具有 write 权限的 API Key，并在 CI 的密钥管理中保存为 TDF_API_KEY。不要把密钥写入代码仓库。') }}</p>
     </div>
-    <p class="muted small integration-address-help">{{ _('复制完整地址时会使用当前浏览器访问的主机地址。') }}</p>
   </div>
-</div>
+  <div class="integration-quickstart-details">
+    <div class="integration-endpoint-card">
+      <span class="integration-field-label">{{ _('导入接口路径') }}</span>
+      <div class="integration-endpoint">
+        <span class="integration-method">POST</span>
+        <code class="integration-endpoint-path">/api/v1/projects/{{ project.id }}/runs/import</code>
+        <button type="button" class="btn small" data-copy-url="/api/v1/projects/{{ project.id }}/runs/import">{{ icon('copy') }} {{ _('复制完整地址') }}</button>
+      </div>
+      <p class="muted small integration-address-help">{{ _('复制完整地址时会使用当前浏览器访问的主机地址。') }}</p>
+    </div>
+    <div class="integration-auth-card">
+      <span class="integration-field-label">{{ _('认证请求头') }}</span>
+      <code class="integration-auth-value">Authorization: Bearer $TDF_API_KEY</code>
+    </div>
+  </div>
+</section>
 
 <section class="card integration-card">
   <div class="integration-tabs" role="tablist" aria-label="{{ _('CI 平台') }}">

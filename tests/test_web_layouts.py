@@ -111,6 +111,8 @@ def test_ci_integration_guide_is_project_scoped_and_linked(session_client: TestC
     assert guide.status_code == 200
     assert f"/api/v1/projects/{project_id}/runs/import" in guide.text
     assert f"data-copy-url=\"/api/v1/projects/{project_id}/runs/import\"" in guide.text
+    assert 'class="integration-quickstart"' in guide.text
+    assert 'class="integration-project-id"' in guide.text
     assert "window.location.origin" in guide.text
     assert "http://testserver/api/v1/projects/" not in guide.text
     for text in (
