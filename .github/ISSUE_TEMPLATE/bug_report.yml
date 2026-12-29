@@ -12,7 +12,7 @@ body:
     attributes:
       label: TestDataFlow version
       description: The version returned by `/health` or shown in the interface
-      placeholder: "0.1.0"
+      placeholder: "0.3.0"
     validations:
       required: true
   - type: dropdown

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections import defaultdict
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlencode
@@ -202,6 +203,139 @@ def project_overview_page(project_id: int, request: Request, db: Session = Depen
             "latest_summary": latest_summary,
             "run_options": run_options,
             "case_options": case_options,
+        },
+    )
+
+
+@router.get("/projects/{project_id}/quality", response_class=HTMLResponse)
+def quality_dashboard_page(
+    project_id: int,
+    request: Request,
+    product_version: str | None = Query(default=None, max_length=128),
+    run_limit: int = Query(default=30, ge=5, le=100),
+    db: Session = Depends(get_db),
+):
+    user = _current_user(request, db)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    project = _project_or_404(db, project_id)
+    version_rows = db.execute(
+        select(TestRun.product_version, func.count(TestRun.id))
+        .where(TestRun.project_id == project_id, TestRun.product_version.is_not(None))
+        .group_by(TestRun.product_version)
+        .order_by(TestRun.product_version)
+    ).all()
+    versions = [version for version, _ in version_rows if version]
+
+    run_query = select(TestRun).where(TestRun.project_id == project_id)
+    if product_version:
+        run_query = run_query.where(TestRun.product_version == product_version)
+    runs = db.scalars(run_query.order_by(TestRun.id.desc()).limit(run_limit)).all()
+    run_records = []
+    for run in reversed(runs):
+        summary = summarize_run(db, run.id)
+        if summary.total <= 0:
+            continue
+        run_records.append(
+            {
+                "run": _run_out(db, run),
+                "summary": summary,
+                "label": (run.product_version or "未指定版本") + " · " + run.name,
+            }
+        )
+
+    evaluated = [item for item in run_records if item["summary"].total > item["summary"].skipped]
+    latest = evaluated[-1] if evaluated else None
+    previous = evaluated[-2] if len(evaluated) > 1 else None
+    pass_rate_change = None
+    if latest and previous:
+        pass_rate_change = round(latest["summary"].pass_rate - previous["summary"].pass_rate, 2)
+
+    chart_width, chart_height, chart_padding = 760, 220, 28
+    chart_points = []
+    if run_records:
+        denominator = max(1, len(run_records) - 1)
+        for index, item in enumerate(run_records):
+            x = chart_padding + (chart_width - chart_padding * 2) * index / denominator
+            y = chart_padding + (100 - item["summary"].pass_rate) / 100 * (chart_height - chart_padding * 2)
+            chart_points.append({"x": round(x, 1), "y": round(y, 1), "rate": item["summary"].pass_rate, "label": item["label"]})
+    chart_path = " ".join(
+        ("M" if index == 0 else "L") + f"{point['x']},{point['y']}"
+        for index, point in enumerate(chart_points)
+    )
+
+    grouped_versions: dict[str, list[dict]] = defaultdict(list)
+    all_version_runs = db.scalars(
+        select(TestRun)
+        .where(TestRun.project_id == project_id)
+        .order_by(TestRun.id.desc())
+        .limit(200)
+    ).all()
+    for run in all_version_runs:
+        summary = summarize_run(db, run.id)
+        if summary.total:
+            grouped_versions[run.product_version or "未指定版本"].append({"run": run, "summary": summary})
+    version_summaries = []
+    for version, items in sorted(grouped_versions.items(), key=lambda pair: pair[0]):
+        rates = [item["summary"].pass_rate for item in items if item["summary"].total > item["summary"].skipped]
+        newest = items[0]
+        version_summaries.append(
+            {
+                "version": version,
+                "runs": len(items),
+                "latest_rate": newest["summary"].pass_rate,
+                "average_rate": round(sum(rates) / len(rates), 2) if rates else None,
+                "latest_total": newest["summary"].total,
+                "latest_at": newest["run"].completed_at or newest["run"].created_at,
+            }
+        )
+
+    run_ids = [item["run"].id for item in run_records]
+    failure_groups: dict[str, dict] = {}
+    if run_ids:
+        result_rows = db.scalars(
+            select(TestResult)
+            .where(TestResult.run_id.in_(run_ids), TestResult.status.in_(("failed", "error")))
+            .order_by(TestResult.id.desc())
+        ).all()
+        for result in result_rows:
+            bucket = failure_groups.setdefault(
+                result.result_key,
+                {"result_key": result.result_key, "name": result.name, "count": 0, "runs": set(), "status": result.status, "message": result.message},
+            )
+            bucket["count"] += 1
+            bucket["runs"].add(result.run_id)
+            if not bucket["message"] and result.message:
+                bucket["message"] = result.message
+        failures = sorted(failure_groups.values(), key=lambda item: (-item["count"], item["result_key"]))[:8]
+        for item in failures:
+            item["run_count"] = len(item.pop("runs"))
+    else:
+        failures = []
+
+    return templates.TemplateResponse(
+        request,
+        "quality_dashboard.html",
+        {
+            "user": user,
+            "active_project": project,
+            "nav_section": "quality",
+            "project": project,
+            "versions": versions,
+            "selected_version": product_version or "",
+            "run_limit": run_limit,
+            "run_records": list(reversed(run_records)),
+            "evaluated_count": len(evaluated),
+            "latest": latest,
+            "previous": previous,
+            "pass_rate_change": pass_rate_change,
+            "version_summaries": version_summaries,
+            "failures": failures,
+            "chart_points": chart_points,
+            "chart_path": chart_path,
+            "chart_width": chart_width,
+            "chart_height": chart_height,
+            "chart_padding": chart_padding,
         },
     )
 

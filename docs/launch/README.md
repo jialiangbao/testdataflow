@@ -5,10 +5,10 @@ This folder contains ready-to-adapt launch copy and assets for TestDataFlow. Adj
 ## Assets
 
 - Repository: https://github.com/jialiangbao/testdataflow
-- Release: https://github.com/jialiangbao/testdataflow/releases/tag/v0.1.0
+- Release: https://github.com/jialiangbao/testdataflow/releases/tag/v0.3.0
 - Companion automation example: https://github.com/jialiangbao/autotest-testdataflow
 - Welcome discussion: https://github.com/jialiangbao/testdataflow/discussions/1
-- Container image: `ghcr.io/jialiangbao/testdataflow:0.1.0`
+- Container image: `ghcr.io/jialiangbao/testdataflow:0.3.0`
 - Social preview: `assets/social-preview.png`
 - Full Chinese product tour: `assets/videos/testdataflow-promo-v0.1.0.mp4`
 - 67-second English MCP demo: `assets/videos/testdataflow-mcp-short-en.mp4`
