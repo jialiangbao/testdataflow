@@ -71,6 +71,7 @@ flowchart LR
 | 执行类型 | 手工与自动化独立管理，普通标签不会改变执行类型 |
 | 手动测试运行 | 默认选择项目全部用例，也可搜索并勾选子集，运行保留所选用例 ID 快照 |
 | 自动化结果接入 | 项目级 CI 接入说明，支持 Jenkins、GitLab CI、GitHub Actions 与通用 API；导入一份或多份 JUnit XML，或批量写入 JSON 结果，并将产品版本作为运行字段保存 |
+| 质量看板 | 按产品版本筛选质量数据，查看通过率趋势、版本质量汇总、重复失败聚合和可核对的运行明细 |
 | 幂等更新 | 同一运行中的相同结果按标识与迭代次数更新，支持重复导入和追加结果 |
 | 结果分析 | 通过、失败、错误、跳过统计，支持耗时、按类分布、状态筛选和关键词搜索 |
 | 执行证据 | 保留失败信息、堆栈、标准输出、标准错误、JUnit properties 与 Allure 报告链接 |
@@ -174,14 +175,14 @@ docker run -d --name testdataflow \
   -e TDF_HOST=0.0.0.0 \
   -e TDF_PORT=8000 \
   -v tdf_data:/app/data \
-  ghcr.io/jialiangbao/testdataflow:0.1.0
+  ghcr.io/jialiangbao/testdataflow:0.3.0
 ```
 
 打开 **http://127.0.0.1:8000**，使用 `.env` 中配置的管理员账号登录。
 
-> 当前文档中的预构建镜像仍是最近已发布的 `0.1.0`。要在新镜像发布前运行 `0.2.0` 源码，请使用下方“从源码 Docker Compose 部署”方式。
+> 当前文档中的预构建镜像是最新发布的 `0.3.0`。要在新镜像发布前运行 `0.3.0` 源码，请使用下方“从源码 Docker Compose 部署”方式。
 >
-> 也可以先执行 `docker pull ghcr.io/jialiangbao/testdataflow:0.1.0` 单独拉取镜像。升级时替换镜像标签并保留 `tdf_data` 卷即可。
+> 也可以先执行 `docker pull ghcr.io/jialiangbao/testdataflow:0.3.0` 单独拉取镜像。升级时替换镜像标签并保留 `tdf_data` 卷即可。
 
 ### 方式二：Docker Compose 从源码构建
 
@@ -591,7 +592,7 @@ uv run pytest -q
 
 ## Roadmap
 
-当前版本为 `0.2.0`，以下方向来自实际使用需求，欢迎在 Issues 中投票或补充：
+当前版本为 `0.3.0`，以下方向来自实际使用需求，欢迎在 Issues 中投票或补充：
 
 - 增加 GitHub Actions、GitLab CI 示例模板
 - 用例与结果的 CSV 导入导出

@@ -71,6 +71,7 @@ flowchart LR
 | Execution types | Manage manual and automated cases independently of ordinary tags |
 | Manual test runs | Select all project cases by default, or search and select a subset; runs retain a snapshot of the selected case IDs |
 | Automated result ingestion | Project-scoped CI guide for Jenkins, GitLab CI, GitHub Actions, and generic APIs; import one or more JUnit XML files or bulk-submit JSON results, with product version stored on the run |
+| Quality dashboard | Filter quality data by product version, inspect pass-rate trends, version summaries, recurring failures, and auditable run details |
 | Idempotent updates | Update matching results within a run by identity and iteration; support repeated imports and appending results |
 | Result analysis | Review passed, failed, error, and skipped counts, duration, breakdown by class, status filters, and keyword search |
 | Execution evidence | Preserve failure messages, stack traces, standard output/error, JUnit properties, and links to Allure reports |
@@ -174,14 +175,14 @@ docker run -d --name testdataflow \
   -e TDF_HOST=0.0.0.0 \
   -e TDF_PORT=8000 \
   -v tdf_data:/app/data \
-  ghcr.io/jialiangbao/testdataflow:0.1.0
+  ghcr.io/jialiangbao/testdataflow:0.3.0
 ```
 
 Open **http://127.0.0.1:8000** and sign in with the administrator credentials configured in `.env`.
 
-> The prebuilt image shown here is the latest published image (`0.1.0`). To run the `0.2.0` source before its container image is published, use the Docker Compose from Source option below.
+> The prebuilt image shown here is the latest published image (`0.3.0`). To run the `0.3.0` source before its container image is published, use the Docker Compose from Source option below.
 >
-> You can also run `docker pull ghcr.io/jialiangbao/testdataflow:0.1.0` separately. When upgrading, change the image tag and keep the `tdf_data` volume.
+> You can also run `docker pull ghcr.io/jialiangbao/testdataflow:0.3.0` separately. When upgrading, change the image tag and keep the `tdf_data` volume.
 
 ### Option 2: Docker Compose from Source
 
@@ -591,7 +592,7 @@ uv run pytest -q
 
 ## Roadmap
 
-The current version is `0.2.0`. The following directions come from practical usage needs; feedback and votes are welcome in Issues:
+The current version is `0.3.0`. The following directions come from practical usage needs; feedback and votes are welcome in Issues:
 
 - Add GitHub Actions and GitLab CI starter templates
 - CSV import and export for cases and results

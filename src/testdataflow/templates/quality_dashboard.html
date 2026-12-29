@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('质量看板') }} · {{ project.name }} · TestDataFlow{% endblock %}
+{% block breadcrumbs %}
+<a href="/">{{ _('项目') }}</a><span class="crumb-sep">/</span>
+<a href="/projects/{{ project.id }}">{{ project.name }}</a><span class="crumb-sep">/</span>
+<span class="crumb-current">{{ _('质量看板') }}</span>
+{% endblock %}
+{% block topbar_actions %}
+<a class="btn ghost" href="/projects/{{ project.id }}/runs">{{ icon('play') }} {{ _('测试运行') }}</a>
+<a class="btn primary" href="/projects/{{ project.id }}/integrations">{{ icon('link') }} {{ _('CI 接入说明') }}</a>
+{% endblock %}
+{% block content %}
+<div class="page-heading quality-heading">
+  <div>
+    <div class="eyebrow">{{ _('项目质量分析') }}</div>
+    <h1>{{ _('质量看板') }}</h1>
+    <p class="muted">{{ _('按产品版本观察测试覆盖、通过率趋势和重复失败。跳过项不计入通过率。') }}</p>
+  </div>
+  <form class="quality-filters" method="get">
+    <label class="field compact"><span>{{ _('产品版本') }}</span>
+      <select name="product_version" onchange="this.form.submit()">
+        <option value="">{{ _('全部版本') }}</option>
+        {% for version in versions %}<option value="{{ version }}" {% if selected_version == version %}selected{% endif %}>{{ version }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field compact"><span>{{ _('运行窗口') }}</span>
+      <select name="run_limit" onchange="this.form.submit()">
+        {% for size in [10, 20, 30, 50, 100] %}<option value="{{ size }}" {% if run_limit == size %}selected{% endif %}>{{ _('最近 {count} 次', count=size) }}</option>{% endfor %}
+      </select>
+    </label>
+  </form>
+</div>
+
+<div class="quality-stat-grid">
+  <section class="quality-stat-card accent-indigo">
+    <div class="quality-stat-label">{{ _('最新通过率') }}</div>
+    <div class="quality-stat-value">{% if latest %}{{ latest.summary.pass_rate }}%{% else %}—{% endif %}</div>
+    <div class="quality-stat-foot">
+      {% if pass_rate_change is not none %}<span class="trend-chip {{ 'up' if pass_rate_change >= 0 else 'down' }}">{{ '+' if pass_rate_change >= 0 else '' }}{{ pass_rate_change }}pp</span>{% endif %}
+      <span>{{ _('相较上一次运行') }}</span>
+    </div>
+  </section>
+  <section class="quality-stat-card accent-emerald">
+    <div class="quality-stat-label">{{ _('有效运行') }}</div>
+    <div class="quality-stat-value">{{ evaluated_count }}</div>
+    <div class="quality-stat-foot">{{ _('当前筛选窗口内') }}</div>
+  </section>
+  <section class="quality-stat-card accent-sky">
+    <div class="quality-stat-label">{{ _('最新测试结果') }}</div>
+    <div class="quality-stat-value">{% if latest %}{{ latest.summary.total }}{% else %}—{% endif %}</div>
+    <div class="quality-stat-foot">{% if latest %}{{ _('{passed} 通过 · {failed} 失败 · {skipped} 跳过', passed=latest.summary.passed, failed=latest.summary.failed + latest.summary.error, skipped=latest.summary.skipped) }}{% else %}{{ _('暂无有效结果') }}{% endif %}</div>
+  </section>
+  <section class="quality-stat-card accent-amber">
+    <div class="quality-stat-label">{{ _('重复失败') }}</div>
+    <div class="quality-stat-value">{{ failures|length }}</div>
+    <div class="quality-stat-foot">{{ _('最近运行窗口内的失败身份') }}</div>
+  </section>
+</div>
+
+<section class="card quality-chart-card">
+  <div class="card-header">
+    <div><h2>{{ _('通过率趋势') }}</h2><p class="muted small">{{ _('按运行时间排序 · 仅展示有结果的运行') }}</p></div>
+    {% if latest %}<span class="badge version">{{ latest.run.product_version or _('未指定版本') }}</span>{% endif %}
+  </div>
+  {% if chart_points %}
+  <div class="quality-chart-wrap">
+    <svg class="quality-chart" viewBox="0 0 {{ chart_width }} {{ chart_height }}" role="img" aria-label="{{ _('通过率趋势') }}">
+      <line class="chart-grid-line" x1="{{ chart_padding }}" y1="{{ chart_padding }}" x2="{{ chart_width - chart_padding }}" y2="{{ chart_padding }}" />
+      <line class="chart-grid-line" x1="{{ chart_padding }}" y1="{{ chart_height / 2 }}" x2="{{ chart_width - chart_padding }}" y2="{{ chart_height / 2 }}" />
+      <line class="chart-grid-line" x1="{{ chart_padding }}" y1="{{ chart_height - chart_padding }}" x2="{{ chart_width - chart_padding }}" y2="{{ chart_height - chart_padding }}" />
+      <text class="chart-axis-label" x="4" y="{{ chart_padding + 4 }}">100%</text>
+      <text class="chart-axis-label" x="12" y="{{ chart_height / 2 + 4 }}">50%</text>
+      <text class="chart-axis-label" x="18" y="{{ chart_height - chart_padding + 4 }}">0%</text>
+      {% if chart_path %}<path class="quality-chart-area" d="{{ chart_path }} L {{ chart_points[-1].x }},{{ chart_height - chart_padding }} L {{ chart_points[0].x }},{{ chart_height - chart_padding }} Z" />{% endif %}
+      {% if chart_path %}<path class="quality-chart-line" d="{{ chart_path }}" />{% endif %}
+      {% for point in chart_points %}<circle class="quality-chart-dot" cx="{{ point.x }}" cy="{{ point.y }}" r="4"><title>{{ point.label }} · {{ point.rate }}%</title></circle>{% endfor %}
+    </svg>
+    <div class="quality-chart-endpoints"><span>{{ chart_points[0].label }}</span><strong>{{ chart_points[-1].rate }}%</strong><span>{{ chart_points[-1].label }}</span></div>
+  </div>
+  {% else %}<div class="empty-inline quality-empty">{{ icon('trend') }}<p class="muted">{{ _('当前筛选条件下还没有可分析的测试结果。') }}</p></div>{% endif %}
+</section>
+
+<div class="quality-grid">
+  <section class="card">
+    <div class="card-header"><div><h2>{{ _('版本质量汇总') }}</h2><p class="muted small">{{ _('每个版本的运行次数、最新通过率和平均通过率') }}</p></div></div>
+    {% if version_summaries %}
+    <div class="table-wrap"><table class="quality-table"><thead><tr><th>{{ _('版本') }}</th><th>{{ _('运行') }}</th><th>{{ _('最新通过率') }}</th><th>{{ _('平均通过率') }}</th><th>{{ _('最新结果数') }}</th></tr></thead><tbody>
+    {% for item in version_summaries %}<tr><td><a class="table-link" href="?product_version={{ item.version|urlencode }}&run_limit={{ run_limit }}">{{ item.version }}</a></td><td>{{ item.runs }}</td><td><strong>{{ item.latest_rate }}%</strong></td><td>{{ item.average_rate if item.average_rate is not none else '—' }}{% if item.average_rate is not none %}%{% endif %}</td><td>{{ item.latest_total }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% else %}<div class="empty-inline"><p class="muted">{{ _('暂无版本质量数据。') }}</p></div>{% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-header"><div><h2>{{ _('重复失败') }}</h2><p class="muted small">{{ _('按稳定测试身份聚合，帮助优先处理影响面最大的失败') }}</p></div></div>
+    {% if failures %}<div class="failure-list">
+      {% for failure in failures %}<div class="quality-failure-row"><div class="failure-rank">{{ loop.index }}</div><div class="failure-main"><strong title="{{ failure.result_key }}">{{ failure.name }}</strong><span class="muted mono">{{ failure.result_key }}</span>{% if failure.message %}<span class="failure-message">{{ failure.message }}</span>{% endif %}</div><div class="failure-count"><strong>{{ failure.count }}</strong><span>{{ _('次') }} · {{ failure.run_count }} {{ _('次运行') }}</span></div></div>{% endfor %}
+    </div>{% else %}<div class="empty-inline"><p class="muted">{{ _('当前窗口没有失败或错误结果。') }}</p></div>{% endif %}
+  </section>
+</div>
+
+<section class="card quality-runs-card">
+  <div class="card-header"><div><h2>{{ _('运行明细') }}</h2><p class="muted small">{{ _('用于核对图表统计口径的原始运行列表') }}</p></div><a class="card-link" href="/projects/{{ project.id }}/runs">{{ _('查看全部') }} {{ icon('chevron-right') }}</a></div>
+  {% if run_records %}<div class="table-wrap"><table class="quality-table"><thead><tr><th>{{ _('运行名称') }}</th><th>{{ _('版本') }}</th><th>{{ _('时间') }}</th><th>{{ _('结果数') }}</th><th>{{ _('通过率') }}</th></tr></thead><tbody>{% for item in run_records|reverse %}<tr><td><a class="table-link" href="/runs/{{ item.run.id }}">{{ item.run.name }}</a></td><td>{{ item.run.product_version or _('未指定版本') }}</td><td>{{ (item.run.completed_at or item.run.created_at).strftime('%Y-%m-%d %H:%M') }}</td><td>{{ item.summary.total }}</td><td><strong>{{ item.summary.pass_rate }}%</strong></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-inline"><p class="muted">{{ _('暂无运行数据。') }}</p></div>{% endif %}
+</section>
+{% endblock %}

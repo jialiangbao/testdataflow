@@ -48,6 +48,7 @@ def test_new_layout_pages_render_with_data(session_client: TestClient, project):
         f"/projects/{project_id}/cases?new=1",
         f"/projects/{project_id}/cases?tag=autotest&automated=true&q=Total",
         f"/projects/{project_id}/runs",
+        f"/projects/{project_id}/quality",
         f"/runs/{run_id}",
         f"/runs/{run_id}?status=failed",
         "/tokens",
@@ -90,6 +91,19 @@ def test_new_layout_pages_render_with_data(session_client: TestClient, project):
     assert "版本 0.3.26" in runs_page
     assert 'name="product_version"' in runs_page
     assert "66.67%" in runs_page
+
+    quality_page = session_client.get(f"/projects/{project_id}/quality")
+    assert quality_page.status_code == 200
+    assert "质量看板" in quality_page.text
+    assert "通过率趋势" in quality_page.text
+    assert "版本质量汇总" in quality_page.text
+    assert "0.3.26" in quality_page.text
+    assert "66.67%" in quality_page.text
+    filtered_quality = session_client.get(
+        f"/projects/{project_id}/quality", params={"product_version": "0.3.26"}
+    )
+    assert filtered_quality.status_code == 200
+    assert filtered_quality.context["selected_version"] == "0.3.26"
 
     run_page = session_client.get(f"/runs/{run_id}").text
     assert "test_failure" in run_page

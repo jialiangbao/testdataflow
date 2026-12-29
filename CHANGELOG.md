@@ -4,6 +4,13 @@ All notable changes to TestDataFlow are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
+### Added
+
+- Project quality dashboard with product-version filtering, pass-rate trends, version summaries, recurring failure aggregation, and run detail tables
+- Responsive quality dashboard layout with bilingual labels and accessible chart/table information
+
 ## [0.2.0] - 2026-12-29
 
 ### Added
