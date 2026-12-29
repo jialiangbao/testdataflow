@@ -68,10 +68,20 @@ def template_context(request: Request) -> dict:
 
 
 class LocalizedHTTPException(HTTPException):
-    def __init__(self, status_code: int, detail: str, headers=None, *, message: str | None = None, parameters: dict | None = None):
+    def __init__(
+        self,
+        status_code: int,
+        detail: str,
+        headers=None,
+        *,
+        message: str | None = None,
+        parameters: dict | None = None,
+        extra: dict | None = None,
+    ):
         super().__init__(status_code=status_code, detail=detail, headers=headers)
         self.message = message or detail
         self.parameters = parameters or {}
+        self.extra = extra or {}
 
 
 async def localized_http_error(request: Request, exc: StarletteHTTPException):
@@ -83,6 +93,12 @@ async def localized_http_error(request: Request, exc: StarletteHTTPException):
         message = API_MESSAGES.get(message, message)
         payload = json.loads(response.body)
         payload["message"] = translate(message, language, **parameters)
+        response.body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        response.headers["content-length"] = str(len(response.body))
+    extra = getattr(exc, "extra", {})
+    if extra:
+        payload = json.loads(response.body)
+        payload.update(extra)
         response.body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         response.headers["content-length"] = str(len(response.body))
     return response

@@ -98,6 +98,129 @@ def test_junit_import_without_case_mapping(session_client: TestClient, project):
     assert patched.json()["result_count"] == 5
 
 
+def test_junit_import_deduplicates_identical_results_and_reports_diagnostics(
+    session_client: TestClient, project
+):
+    xml = '<testsuite name="suite"><testcase classname="AuthTest" name="test_login" time="0.1"/></testsuite>'
+    response = session_client.post(
+        f"/api/v1/projects/{project['id']}/runs/import",
+        data={"name": "identical-duplicates"},
+        files=[
+            ("files", ("part-a.xml", xml.encode(), "application/xml")),
+            ("files", ("part-b.xml", xml.encode(), "application/xml")),
+        ],
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["imported"] == 1
+    assert body["updated"] == 0
+    assert body["diagnostics"] == {
+        "received": 2,
+        "unique_identities": 1,
+        "duplicate_identical": 1,
+        "collisions": 0,
+        "identity_fallbacks": 2,
+    }
+    assert session_client.get(f"/api/v1/runs/{body['run_id']}/results").json()["total"] == 1
+
+
+def test_junit_import_rejects_conflicting_identity_without_creating_run(
+    session_client: TestClient, project
+):
+    passed = '<testsuite name="suite"><testcase classname="AuthTest" name="test_login" time="0.1"/></testsuite>'
+    failed = '<testsuite name="suite"><testcase classname="AuthTest" name="test_login" time="0.2"><failure message="bad">trace</failure></testcase></testsuite>'
+    response = session_client.post(
+        f"/api/v1/projects/{project['id']}/runs/import",
+        data={"name": "conflicting-duplicates"},
+        files=[
+            ("files", ("part-a.xml", passed.encode(), "application/xml")),
+            ("files", ("part-b.xml", failed.encode(), "application/xml")),
+        ],
+    )
+
+    assert response.status_code == 409
+    body = response.json()
+    assert body["code"] == "result_identity_collision"
+    assert body["message"] == "测试结果导入包含冲突的测试标识"
+    assert body["diagnostics"]["received"] == 2
+    assert body["diagnostics"]["collisions"] == 1
+    collision = body["collisions"][0]
+    assert collision["result_key"] == "AuthTest::test_login"
+    assert collision["iteration"] == 0
+    assert "status" in collision["differing_fields"]
+    assert {source for variant in collision["variants"] for source in variant["sources"]} == {
+        "part-a.xml",
+        "part-b.xml",
+    }
+    assert session_client.get(f"/api/v1/projects/{project['id']}/runs").json()["total"] == 0
+
+
+def test_json_result_push_rejects_conflict_without_writing_results(
+    session_client: TestClient, project
+):
+    run = session_client.post(
+        f"/api/v1/projects/{project['id']}/runs", json={"name": "json-collision"}
+    ).json()
+    payload = [
+        {
+            "name": "test_login",
+            "class_name": "AuthTest",
+            "node_id": "auth::test_login",
+            "status": "passed",
+        },
+        {
+            "name": "test_login",
+            "class_name": "AuthTest",
+            "node_id": "auth::test_login",
+            "status": "failed",
+            "message": "bad",
+        },
+    ]
+
+    response = session_client.post(f"/api/v1/runs/{run['id']}/results", json=payload)
+
+    assert response.status_code == 409
+    body = response.json()
+    assert body["code"] == "result_identity_collision"
+    assert body["collisions"][0]["result_key"] == "auth::test_login"
+    assert body["collisions"][0]["variants"][0]["sources"] == ["results[0]"]
+    assert body["collisions"][0]["variants"][1]["sources"] == ["results[1]"]
+    assert session_client.get(f"/api/v1/runs/{run['id']}/results").json()["total"] == 0
+    assert session_client.get(f"/api/v1/runs/{run['id']}").json()["status"] == "OPEN"
+
+
+def test_json_result_push_keeps_distinct_iterations(
+    session_client: TestClient, project
+):
+    run = session_client.post(
+        f"/api/v1/projects/{project['id']}/runs", json={"name": "distinct-iterations"}
+    ).json()
+    payload = [
+        {
+            "name": "test_retry",
+            "class_name": "AuthTest",
+            "node_id": "auth::test_retry",
+            "status": "failed",
+            "iteration": 0,
+        },
+        {
+            "name": "test_retry",
+            "class_name": "AuthTest",
+            "node_id": "auth::test_retry",
+            "status": "passed",
+            "iteration": 1,
+        },
+    ]
+
+    response = session_client.post(f"/api/v1/runs/{run['id']}/results", json=payload)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["diagnostics"]["unique_identities"] == 2
+    assert response.json()["diagnostics"]["collisions"] == 0
+    assert session_client.get(f"/api/v1/runs/{run['id']}/results").json()["total"] == 2
+
+
 def test_pass_rate_excludes_skipped_consistently(session_client, project):
     empty = session_client.post(f"/api/v1/projects/{project['id']}/runs", json={"name": "empty"}).json()
     assert session_client.get(f"/api/v1/runs/{empty['id']}/summary").json()["pass_rate"] == 0.0

@@ -10,6 +10,7 @@ from ..i18n import LocalizedHTTPException as HTTPException
 from ..junit import ParsedResult, parse_junit
 from ..models import Case, Project, TestResult, TestRun, utcnow
 from ..schemas import (
+    ImportDiagnostics,
     ImportResponse,
     ResultIn,
     ResultListOut,
@@ -20,7 +21,7 @@ from ..schemas import (
     RunSummaryOut,
     RunUpdate,
 )
-from ..services.ingest import summarize_run, upsert_results
+from ..services.ingest import analyze_import_batch, summarize_run, upsert_results
 from .deps import AuthContext, get_db, require_scope
 
 router = APIRouter(tags=["runs"])
@@ -89,7 +90,13 @@ def _validated_case_ids(
     return ids
 
 
-def _import_response(db: Session, run: TestRun, imported: int, updated: int) -> ImportResponse:
+def _import_response(
+    db: Session,
+    run: TestRun,
+    imported: int,
+    updated: int,
+    diagnostics: ImportDiagnostics,
+) -> ImportResponse:
     summary = summarize_run(db, run.id)
     return ImportResponse(
         run_id=run.id,
@@ -98,6 +105,7 @@ def _import_response(db: Session, run: TestRun, imported: int, updated: int) -> 
         imported=imported,
         updated=updated,
         summary=summary,
+        diagnostics=diagnostics,
     )
 
 
@@ -250,12 +258,15 @@ async def import_junit(
         if isinstance(legacy_version, str):
             resolved_version = legacy_version.strip() or None
     parsed: list[ParsedResult] = []
+    sources: list[str] = []
     for upload in files:
         data = await upload.read()
         if not data.strip():
             continue
         try:
-            parsed.extend(parse_junit(data))
+            file_results = parse_junit(data)
+            parsed.extend(file_results)
+            sources.extend([upload.filename or "uploaded file"] * len(file_results))
         except ValueError as exc:
             raise HTTPException(
                 status_code=400, detail=f"{upload.filename or 'file'}: {exc}",
@@ -264,6 +275,20 @@ async def import_junit(
             ) from exc
     if not parsed:
         raise HTTPException(status_code=400, detail="No test results found in uploaded files")
+
+    analysis = analyze_import_batch(parsed, sources)
+    if analysis.collisions:
+        raise HTTPException(
+            status_code=409,
+            detail="Import contains conflicting test identities",
+            message="测试结果导入包含冲突的测试标识",
+            extra={
+                "code": "result_identity_collision",
+                "collisions": analysis.collisions,
+                "diagnostics": analysis.diagnostics.model_dump(),
+            },
+        )
+    parsed = analysis.results
 
     if run_id is not None:
         run = _get_run(db, run_id)
@@ -298,7 +323,7 @@ async def import_junit(
     if resolved_version is not None:
         run.product_version = resolved_version
     imported, updated = upsert_results(db, run, parsed)
-    return _import_response(db, run, imported, updated)
+    return _import_response(db, run, imported, updated, analysis.diagnostics)
 
 
 @router.post("/runs/{run_id}/results", response_model=ImportResponse)
@@ -328,8 +353,20 @@ def push_results(
         )
         for item in payload
     ]
-    imported, updated = upsert_results(db, run, parsed)
-    return _import_response(db, run, imported, updated)
+    analysis = analyze_import_batch(parsed)
+    if analysis.collisions:
+        raise HTTPException(
+            status_code=409,
+            detail="Import contains conflicting test identities",
+            message="测试结果导入包含冲突的测试标识",
+            extra={
+                "code": "result_identity_collision",
+                "collisions": analysis.collisions,
+                "diagnostics": analysis.diagnostics.model_dump(),
+            },
+        )
+    imported, updated = upsert_results(db, run, analysis.results)
+    return _import_response(db, run, imported, updated, analysis.diagnostics)
 
 
 @router.get("/runs/{run_id}/results", response_model=ResultListOut)

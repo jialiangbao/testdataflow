@@ -348,6 +348,14 @@ class RunSummaryOut(BaseModel):
     by_class: list[ClassSummary]
 
 
+class ImportDiagnostics(BaseModel):
+    received: int
+    unique_identities: int
+    duplicate_identical: int
+    collisions: int
+    identity_fallbacks: int
+
+
 class ImportResponse(BaseModel):
     run_id: int
     run_name: str
@@ -355,3 +363,4 @@ class ImportResponse(BaseModel):
     imported: int
     updated: int
     summary: RunSummaryOut
+    diagnostics: ImportDiagnostics
