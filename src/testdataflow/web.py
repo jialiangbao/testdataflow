@@ -226,10 +226,30 @@ def quality_dashboard_page(
         .order_by(TestRun.product_version)
     ).all()
     versions = [version for version, _ in version_rows if version]
+    latest_version = db.scalar(
+        select(TestRun.product_version)
+        .where(
+            TestRun.project_id == project_id,
+            TestRun.product_version.is_not(None),
+            TestRun.product_version != "",
+            TestRun.id.in_(
+                select(TestResult.run_id).where(
+                    TestResult.status.in_(("passed", "failed", "error"))
+                )
+            ),
+        )
+        .order_by(TestRun.id.desc())
+        .limit(1)
+    )
+    selected_version = product_version or latest_version or "__all__"
 
     run_query = select(TestRun).where(TestRun.project_id == project_id)
-    if product_version:
-        run_query = run_query.where(TestRun.product_version == product_version)
+    if selected_version == "__unversioned__":
+        run_query = run_query.where(
+            (TestRun.product_version.is_(None)) | (TestRun.product_version == "")
+        )
+    elif selected_version != "__all__":
+        run_query = run_query.where(TestRun.product_version == selected_version)
     runs = db.scalars(run_query.order_by(TestRun.id.desc()).limit(run_limit)).all()
     run_records = []
     for run in reversed(runs):
@@ -251,18 +271,63 @@ def quality_dashboard_page(
     if latest and previous:
         pass_rate_change = round(latest["summary"].pass_rate - previous["summary"].pass_rate, 2)
 
-    chart_width, chart_height, chart_padding = 760, 220, 28
-    chart_points = []
-    if run_records:
-        denominator = max(1, len(run_records) - 1)
-        for index, item in enumerate(run_records):
-            x = chart_padding + (chart_width - chart_padding * 2) * index / denominator
-            y = chart_padding + (100 - item["summary"].pass_rate) / 100 * (chart_height - chart_padding * 2)
-            chart_points.append({"x": round(x, 1), "y": round(y, 1), "rate": item["summary"].pass_rate, "label": item["label"]})
-    chart_path = " ".join(
-        ("M" if index == 0 else "L") + f"{point['x']},{point['y']}"
-        for index, point in enumerate(chart_points)
-    )
+    chart_width, chart_height = 1000, 260
+    chart_padding = {"left": 56, "right": 22, "top": 20, "bottom": 38}
+    chart_series = []
+    grouped_chart_runs: dict[str, list[dict]] = defaultdict(list)
+    for item in evaluated:
+        grouped_chart_runs[item["run"].product_version or "未指定版本"].append(item)
+
+    plot_width = chart_width - chart_padding["left"] - chart_padding["right"]
+    plot_height = chart_height - chart_padding["top"] - chart_padding["bottom"]
+    y_ticks = [
+        {"value": value, "y": round(chart_padding["top"] + (100 - value) / 100 * plot_height, 1)}
+        for value in (100, 50, 0)
+    ]
+    for version, items in sorted(grouped_chart_runs.items(), key=lambda pair: pair[0]):
+        chart_points = []
+        tick_indices = {
+            round(index * (len(items) - 1) / min(5, len(items) - 1))
+            for index in range(min(5, len(items) - 1) + 1)
+        } if len(items) > 1 else {0}
+        for index, item in enumerate(items):
+            summary = item["summary"]
+            run = item["run"]
+            x = (
+                chart_padding["left"] + plot_width / 2
+                if len(items) == 1
+                else chart_padding["left"] + plot_width * index / (len(items) - 1)
+            )
+            y = chart_padding["top"] + (100 - summary.pass_rate) / 100 * plot_height
+            run_time = run.completed_at or run.created_at
+            chart_points.append(
+                {
+                    "x": round(x, 1),
+                    "y": round(y, 1),
+                    "rate": summary.pass_rate,
+                    "date_label": run_time.strftime("%m-%d"),
+                    "show_tick": index in tick_indices,
+                    "run_name": run.name,
+                    "version": version,
+                    "time": run_time.strftime("%Y-%m-%d %H:%M"),
+                    "passed": summary.passed,
+                    "failed": summary.failed + summary.error,
+                    "skipped": summary.skipped,
+                }
+            )
+        chart_path = " ".join(
+            ("M" if index == 0 else "L") + f"{point['x']},{point['y']}"
+            for index, point in enumerate(chart_points)
+        )
+        chart_series.append(
+            {
+                "version": version,
+                "points": chart_points,
+                "path": chart_path,
+                "latest_rate": chart_points[-1]["rate"],
+                "count": len(chart_points),
+            }
+        )
 
     grouped_versions: dict[str, list[dict]] = defaultdict(list)
     all_version_runs = db.scalars(
@@ -322,7 +387,7 @@ def quality_dashboard_page(
             "nav_section": "quality",
             "project": project,
             "versions": versions,
-            "selected_version": product_version or "",
+            "selected_version": selected_version,
             "run_limit": run_limit,
             "run_records": list(reversed(run_records)),
             "evaluated_count": len(evaluated),
@@ -331,11 +396,11 @@ def quality_dashboard_page(
             "pass_rate_change": pass_rate_change,
             "version_summaries": version_summaries,
             "failures": failures,
-            "chart_points": chart_points,
-            "chart_path": chart_path,
+            "chart_series": chart_series,
             "chart_width": chart_width,
             "chart_height": chart_height,
             "chart_padding": chart_padding,
+            "chart_y_ticks": y_ticks,
         },
     )
 

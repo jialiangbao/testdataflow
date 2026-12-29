@@ -108,12 +108,28 @@ def test_new_layout_pages_render_with_data(session_client: TestClient, project):
     assert "0.3.27" in quality_page.text
     assert "66.67%" in quality_page.text
     assert quality_page.context["run_records"][0]["run"].id == newer_run_id
-    assert quality_page.context["run_records"][-1]["run"].id == run_id
+    assert len(quality_page.context["run_records"]) == 1
+    assert quality_page.context["selected_version"] == "0.3.27"
+    assert [series["version"] for series in quality_page.context["chart_series"]] == ["0.3.27"]
+    assert 'class="quality-chart-crosshair"' in quality_page.text
+    assert "chart-date-label" in quality_page.text
     filtered_quality = session_client.get(
         f"/projects/{project_id}/quality", params={"product_version": "0.3.26"}
     )
     assert filtered_quality.status_code == 200
     assert filtered_quality.context["selected_version"] == "0.3.26"
+    assert [series["version"] for series in filtered_quality.context["chart_series"]] == ["0.3.26"]
+    all_versions_quality = session_client.get(
+        f"/projects/{project_id}/quality", params={"product_version": "__all__"}
+    )
+    assert all_versions_quality.status_code == 200
+    assert all_versions_quality.context["selected_version"] == "__all__"
+    assert all_versions_quality.context["run_records"][0]["run"].id == newer_run_id
+    assert all_versions_quality.context["run_records"][-1]["run"].id == run_id
+    assert {series["version"] for series in all_versions_quality.context["chart_series"]} == {
+        "0.3.26",
+        "0.3.27",
+    }
 
     run_page = session_client.get(f"/runs/{run_id}").text
     assert "test_failure" in run_page

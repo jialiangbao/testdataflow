@@ -20,8 +20,9 @@
   <form class="quality-filters" method="get">
     <label class="field compact"><span>{{ _('产品版本') }}</span>
       <select name="product_version" onchange="this.form.submit()">
-        <option value="">{{ _('全部版本') }}</option>
+        <option value="__all__" {% if selected_version == '__all__' %}selected{% endif %}>{{ _('全部版本') }}</option>
         {% for version in versions %}<option value="{{ version }}" {% if selected_version == version %}selected{% endif %}>{{ version }}</option>{% endfor %}
+        <option value="__unversioned__" {% if selected_version == '__unversioned__' %}selected{% endif %}>{{ _('未指定版本') }}</option>
       </select>
     </label>
     <label class="field compact"><span>{{ _('运行窗口') }}</span>
@@ -60,23 +61,39 @@
 
 <section class="card quality-chart-card">
   <div class="card-header">
-    <div><h2>{{ _('通过率趋势') }}</h2><p class="muted small">{{ _('按运行时间排序 · 仅展示有结果的运行') }}</p></div>
-    {% if latest %}<span class="badge version">{{ latest.run.product_version or _('未指定版本') }}</span>{% endif %}
+    <div><h2>{{ _('通过率趋势') }}</h2><p class="muted small">{{ _('纵轴 0–100% · 横轴按运行日期 · 跳过项不计入分母') }}</p></div>
+    {% if latest %}<span class="badge version">{{ _('最新通过率') }} {{ latest.summary.pass_rate }}%</span>{% endif %}
   </div>
-  {% if chart_points %}
-  <div class="quality-chart-wrap">
-    <svg class="quality-chart" viewBox="0 0 {{ chart_width }} {{ chart_height }}" role="img" aria-label="{{ _('通过率趋势') }}">
-      <line class="chart-grid-line" x1="{{ chart_padding }}" y1="{{ chart_padding }}" x2="{{ chart_width - chart_padding }}" y2="{{ chart_padding }}" />
-      <line class="chart-grid-line" x1="{{ chart_padding }}" y1="{{ chart_height / 2 }}" x2="{{ chart_width - chart_padding }}" y2="{{ chart_height / 2 }}" />
-      <line class="chart-grid-line" x1="{{ chart_padding }}" y1="{{ chart_height - chart_padding }}" x2="{{ chart_width - chart_padding }}" y2="{{ chart_height - chart_padding }}" />
-      <text class="chart-axis-label" x="4" y="{{ chart_padding + 4 }}">100%</text>
-      <text class="chart-axis-label" x="12" y="{{ chart_height / 2 + 4 }}">50%</text>
-      <text class="chart-axis-label" x="18" y="{{ chart_height - chart_padding + 4 }}">0%</text>
-      {% if chart_path %}<path class="quality-chart-area" d="{{ chart_path }} L {{ chart_points[-1].x }},{{ chart_height - chart_padding }} L {{ chart_points[0].x }},{{ chart_height - chart_padding }} Z" />{% endif %}
-      {% if chart_path %}<path class="quality-chart-line" d="{{ chart_path }}" />{% endif %}
-      {% for point in chart_points %}<circle class="quality-chart-dot" cx="{{ point.x }}" cy="{{ point.y }}" r="4"><title>{{ point.label }} · {{ point.rate }}%</title></circle>{% endfor %}
-    </svg>
-    <div class="quality-chart-endpoints"><span>{{ chart_points[0].label }}</span><strong>{{ chart_points[-1].rate }}%</strong><span>{{ chart_points[-1].label }}</span></div>
+  {% if chart_series %}
+  <div class="quality-chart-list">
+    {% for series in chart_series %}
+    <section class="quality-chart-series" aria-label="{{ _('版本 {version} 的通过率趋势', version=series.version) }}">
+      <div class="quality-chart-series-heading">
+        <div><h3>{{ series.version }}</h3><p class="muted small">{{ _('最近 {count} 次有效运行', count=series.count) }}</p></div>
+        <strong>{{ series.latest_rate }}%</strong>
+      </div>
+      <div class="quality-chart-wrap">
+        <svg class="quality-chart" viewBox="0 0 {{ chart_width }} {{ chart_height }}" role="img" aria-label="{{ _('版本 {version} 的通过率趋势', version=series.version) }}">
+          {% for tick in chart_y_ticks %}
+          <line class="chart-grid-line" x1="{{ chart_padding.left }}" y1="{{ tick.y }}" x2="{{ chart_width - chart_padding.right }}" y2="{{ tick.y }}" />
+          <text class="chart-axis-label" x="{{ chart_padding.left - 10 }}" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.value }}%</text>
+          {% endfor %}
+          {% if series.points|length > 1 %}<path class="quality-chart-area" d="{{ series.path }} L {{ series.points[-1].x }},{{ chart_height - chart_padding.bottom }} L {{ series.points[0].x }},{{ chart_height - chart_padding.bottom }} Z" />{% endif %}
+          {% if series.points|length > 1 %}<path class="quality-chart-line" d="{{ series.path }}" />{% endif %}
+          {% for point in series.points %}
+          <g class="quality-chart-point" tabindex="0" role="img" aria-label="{{ _('运行 {name} · {time} · 通过率 {rate}%', name=point.run_name, time=point.time, rate=point.rate) }}">
+            <line class="quality-chart-crosshair" x1="{{ point.x }}" y1="{{ chart_padding.top }}" x2="{{ point.x }}" y2="{{ chart_height - chart_padding.bottom }}" />
+            <circle class="quality-chart-hit" cx="{{ point.x }}" cy="{{ point.y }}" r="12" />
+            <circle class="quality-chart-dot" cx="{{ point.x }}" cy="{{ point.y }}" r="4">
+              <title>{{ _('运行 {name} · 版本 {version} · {time} · 通过 {passed} · 失败/错误 {failed} · 跳过 {skipped} · 通过率 {rate}%', name=point.run_name, version=point.version, time=point.time, passed=point.passed, failed=point.failed, skipped=point.skipped, rate=point.rate) }}</title>
+            </circle>
+          </g>
+          {% if point.show_tick %}<text class="chart-axis-label chart-date-label" x="{{ point.x }}" y="{{ chart_height - 8 }}" text-anchor="middle">{{ point.date_label }}</text>{% endif %}
+          {% endfor %}
+        </svg>
+      </div>
+    </section>
+    {% endfor %}
   </div>
   {% else %}<div class="empty-inline quality-empty">{{ icon('trend') }}<p class="muted">{{ _('当前筛选条件下还没有可分析的测试结果。') }}</p></div>{% endif %}
 </section>
@@ -86,7 +103,7 @@
     <div class="card-header"><div><h2>{{ _('版本质量汇总') }}</h2><p class="muted small">{{ _('每个版本的运行次数、最新通过率和平均通过率') }}</p></div></div>
     {% if version_summaries %}
     <div class="table-wrap"><table class="quality-table"><thead><tr><th>{{ _('版本') }}</th><th>{{ _('运行') }}</th><th>{{ _('最新通过率') }}</th><th>{{ _('平均通过率') }}</th><th>{{ _('最新结果数') }}</th></tr></thead><tbody>
-    {% for item in version_summaries %}<tr><td><a class="table-link" href="?product_version={{ item.version|urlencode }}&run_limit={{ run_limit }}">{{ item.version }}</a></td><td>{{ item.runs }}</td><td><strong>{{ item.latest_rate }}%</strong></td><td>{{ item.average_rate if item.average_rate is not none else '—' }}{% if item.average_rate is not none %}%{% endif %}</td><td>{{ item.latest_total }}</td></tr>{% endfor %}
+    {% for item in version_summaries %}<tr><td><a class="table-link" href="?product_version={{ '__unversioned__' if item.version == '未指定版本' else item.version|urlencode }}&run_limit={{ run_limit }}">{{ item.version }}</a></td><td>{{ item.runs }}</td><td><strong>{{ item.latest_rate }}%</strong></td><td>{{ item.average_rate if item.average_rate is not none else '—' }}{% if item.average_rate is not none %}%{% endif %}</td><td>{{ item.latest_total }}</td></tr>{% endfor %}
     </tbody></table></div>
     {% else %}<div class="empty-inline"><p class="muted">{{ _('暂无版本质量数据。') }}</p></div>{% endif %}
   </section>
