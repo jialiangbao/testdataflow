@@ -38,6 +38,13 @@ def test_new_layout_pages_render_with_data(session_client: TestClient, project):
     )
     assert imported.status_code == 200, imported.text
     run_id = imported.json()["run_id"]
+    newer_import = session_client.post(
+        f"/api/v1/projects/{project_id}/runs/import",
+        data={"name": "Enterprise--0.3.27-Scheduled-20261222", "product_version": "0.3.27"},
+        files=[("files", ("junit-latest.xml", SAMPLE_JUNIT.encode(), "application/xml"))],
+    )
+    assert newer_import.status_code == 200, newer_import.text
+    newer_run_id = newer_import.json()["run_id"]
 
     pages = [
         "/",
@@ -98,7 +105,10 @@ def test_new_layout_pages_render_with_data(session_client: TestClient, project):
     assert "通过率趋势" in quality_page.text
     assert "版本质量汇总" in quality_page.text
     assert "0.3.26" in quality_page.text
+    assert "0.3.27" in quality_page.text
     assert "66.67%" in quality_page.text
+    assert quality_page.context["run_records"][0]["run"].id == newer_run_id
+    assert quality_page.context["run_records"][-1]["run"].id == run_id
     filtered_quality = session_client.get(
         f"/projects/{project_id}/quality", params={"product_version": "0.3.26"}
     )
