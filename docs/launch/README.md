@@ -1,6 +1,6 @@
-# TestDataFlow v0.1.0 Launch Kit
+# TestDataFlow Launch Kit
 
-This folder contains ready-to-adapt launch copy for the v0.1.0 release. Adjust wording to fit each community's rules before posting.
+This folder contains ready-to-adapt launch copy and assets for TestDataFlow. Adjust wording to fit each community's rules before posting.
 
 ## Assets
 
@@ -10,6 +10,8 @@ This folder contains ready-to-adapt launch copy for the v0.1.0 release. Adjust w
 - Welcome discussion: https://github.com/jialiangbao/testdataflow/discussions/1
 - Container image: `ghcr.io/jialiangbao/testdataflow:0.1.0`
 - Social preview: `assets/social-preview.png`
+- Full Chinese product tour: `assets/videos/testdataflow-promo-v0.1.0.mp4`
+- 67-second English MCP demo: `assets/videos/testdataflow-mcp-short-en.mp4`
 - Screenshots: `assets/screenshots/` and `assets/screenshots/en/`
 
 ## Suggested launch sequence
@@ -27,6 +29,7 @@ Do not post the same promotional text across many communities in one day. Tailor
 
 - [`zh-CN.md`](zh-CN.md) — Chinese article draft and short social copy
 - [`en.md`](en.md) — English article draft, Show HN, and Reddit variants
+- [`mcp-short-en.md`](mcp-short-en.md) — MCP-specific short-video launch kit and tailored Show HN / Reddit / social drafts
 - [`awesome-lists.md`](awesome-lists.md) — candidate Awesome lists and suggested entries
 
 ## Safety and accuracy
