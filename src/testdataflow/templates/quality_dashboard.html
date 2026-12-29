@@ -61,7 +61,7 @@
 
 <section class="card quality-chart-card">
   <div class="card-header">
-    <div><h2>{{ _('通过率趋势') }}</h2><p class="muted small">{{ _('纵轴 0–100% · 横轴按运行日期 · 跳过项不计入分母') }}</p></div>
+    <div><h2>{{ _('通过率趋势') }}</h2><p class="muted small">{{ _('每个点对应一次测试运行 · 跳过项不计入分母') }}</p></div>
     {% if latest %}<span class="badge version">{{ _('最新通过率') }} {{ latest.summary.pass_rate }}%</span>{% endif %}
   </div>
   {% if chart_series %}
@@ -69,33 +69,44 @@
     {% for series in chart_series %}
     <section class="quality-chart-series" aria-label="{{ _('版本 {version} 的通过率趋势', version=series.version) }}">
       <div class="quality-chart-series-heading">
-        <div><h3>{{ series.version }}</h3><p class="muted small">{{ _('最近 {count} 次有效运行', count=series.count) }}</p></div>
+        <div><h3>{{ series.version }}</h3><p class="muted small">{{ _('运行序号从左到右递增 · 最近 {count} 次有效运行', count=series.count) }}</p></div>
         <strong>{{ series.latest_rate }}%</strong>
       </div>
       <div class="quality-chart-wrap">
         <svg class="quality-chart" viewBox="0 0 {{ chart_width }} {{ chart_height }}" role="img" aria-label="{{ _('版本 {version} 的通过率趋势', version=series.version) }}">
           {% for tick in chart_y_ticks %}
-          <line class="chart-grid-line" x1="{{ chart_padding.left }}" y1="{{ tick.y }}" x2="{{ chart_width - chart_padding.right }}" y2="{{ tick.y }}" />
-          <text class="chart-axis-label" x="{{ chart_padding.left - 10 }}" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.value }}%</text>
+          <line class="chart-grid-line{% if tick.threshold %} chart-threshold-line{% endif %}" x1="{{ chart_padding.left }}" y1="{{ tick.y }}" x2="{{ chart_width - chart_padding.right }}" y2="{{ tick.y }}" />
+          <text class="chart-axis-label{% if tick.threshold %} chart-threshold-label{% endif %}" x="{{ chart_padding.left - 10 }}" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.value }}%</text>
           {% endfor %}
           {% if series.points|length > 1 %}<path class="quality-chart-area" d="{{ series.path }} L {{ series.points[-1].x }},{{ chart_height - chart_padding.bottom }} L {{ series.points[0].x }},{{ chart_height - chart_padding.bottom }} Z" />{% endif %}
           {% if series.points|length > 1 %}<path class="quality-chart-line" d="{{ series.path }}" />{% endif %}
           {% for point in series.points %}
-          <g class="quality-chart-point" tabindex="0" role="img" aria-label="{{ _('运行 {name} · {time} · 通过率 {rate}%', name=point.run_name, time=point.time, rate=point.rate) }}">
+          <g class="quality-chart-point" tabindex="0" role="button" aria-label="{{ _('运行 {name} · {time} · 通过率 {rate}%', name=point.run_name, time=point.time, rate=point.rate) }}" data-run-url="/runs/{{ point.run_id }}" data-run-name="{{ point.run_name }}" data-version="{{ point.version }}" data-time="{{ point.time }}" data-rate="{{ point.rate }}" data-total="{{ point.total }}" data-passed="{{ point.passed }}" data-failed="{{ point.failed }}" data-error="{{ point.error }}" data-skipped="{{ point.skipped }}">
             <line class="quality-chart-crosshair" x1="{{ point.x }}" y1="{{ chart_padding.top }}" x2="{{ point.x }}" y2="{{ chart_height - chart_padding.bottom }}" />
             <circle class="quality-chart-hit" cx="{{ point.x }}" cy="{{ point.y }}" r="12" />
-            <circle class="quality-chart-dot" cx="{{ point.x }}" cy="{{ point.y }}" r="4">
-              <title>{{ _('运行 {name} · 版本 {version} · {time} · 通过 {passed} · 失败/错误 {failed} · 跳过 {skipped} · 通过率 {rate}%', name=point.run_name, version=point.version, time=point.time, passed=point.passed, failed=point.failed, skipped=point.skipped, rate=point.rate) }}</title>
-            </circle>
+            <circle class="quality-chart-dot" cx="{{ point.x }}" cy="{{ point.y }}" r="4" />
           </g>
-          {% if point.show_tick %}<text class="chart-axis-label chart-date-label" x="{{ point.x }}" y="{{ chart_height - 8 }}" text-anchor="middle">{{ point.date_label }}</text>{% endif %}
+          {% if point.show_tick %}
+          <text class="chart-axis-label chart-run-label" x="{{ point.x }}" y="{{ chart_height - 20 }}" text-anchor="middle">#{{ '%02d'|format(point.run_number) }}</text>
+          <text class="chart-axis-label chart-date-label" x="{{ point.x }}" y="{{ chart_height - 7 }}" text-anchor="middle">{{ point.date_label }}</text>
+          {% endif %}
           {% endfor %}
         </svg>
+      </div>
+      <div class="quality-run-strip" aria-label="{{ _('最近运行摘要') }}">
+        {% for point in series.recent_runs %}<a class="quality-run-chip{% if loop.first %} current{% endif %}" href="/runs/{{ point.run_id }}"><span>#{{ '%02d'|format(point.run_number) }}</span><strong>{{ point.rate }}%</strong><small title="{{ point.run_name }}">{{ point.run_name }}</small></a>{% endfor %}
       </div>
     </section>
     {% endfor %}
   </div>
   {% else %}<div class="empty-inline quality-empty">{{ icon('trend') }}<p class="muted">{{ _('当前筛选条件下还没有可分析的测试结果。') }}</p></div>{% endif %}
+  <div class="quality-chart-tooltip" role="tooltip" hidden>
+    <div class="quality-tooltip-title" data-tooltip-run></div>
+    <div class="quality-tooltip-meta"><span data-tooltip-version></span><span data-tooltip-time></span></div>
+    <div class="quality-tooltip-rate"><strong data-tooltip-rate></strong><span>{{ _('通过率') }}</span></div>
+    <div class="quality-tooltip-counts"><span>{{ _('结果数') }} <b data-tooltip-total></b></span><span class="passed">{{ _('通过') }} <b data-tooltip-passed></b></span><span class="failed">{{ _('失败') }} <b data-tooltip-failed></b></span><span class="error">{{ _('错误') }} <b data-tooltip-error></b></span><span class="skipped">{{ _('跳过') }} <b data-tooltip-skipped></b></span></div>
+    <a class="quality-tooltip-link" data-tooltip-link href="">{{ _('查看运行详情') }} {{ icon('chevron-right') }}</a>
+  </div>
 </section>
 
 <div class="quality-grid">
@@ -118,6 +129,59 @@
 
 <section class="card quality-runs-card">
   <div class="card-header"><div><h2>{{ _('运行明细') }}</h2><p class="muted small">{{ _('用于核对图表统计口径的原始运行列表') }}</p></div><a class="card-link" href="/projects/{{ project.id }}/runs">{{ _('查看全部') }} {{ icon('chevron-right') }}</a></div>
-  {% if run_records %}<div class="table-wrap"><table class="quality-table"><thead><tr><th>{{ _('运行名称') }}</th><th>{{ _('版本') }}</th><th>{{ _('时间') }}</th><th>{{ _('结果数') }}</th><th>{{ _('通过率') }}</th></tr></thead><tbody>{% for item in run_records %}<tr><td><a class="table-link" href="/runs/{{ item.run.id }}">{{ item.run.name }}</a></td><td>{{ item.run.product_version or _('未指定版本') }}</td><td>{{ (item.run.completed_at or item.run.created_at).strftime('%Y-%m-%d %H:%M') }}</td><td>{{ item.summary.total }}</td><td><strong>{{ item.summary.pass_rate }}%</strong></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-inline"><p class="muted">{{ _('暂无运行数据。') }}</p></div>{% endif %}
+  {% if run_records %}<div class="table-wrap"><table class="quality-table"><thead><tr><th>#</th><th>{{ _('运行名称') }}</th><th>{{ _('版本') }}</th><th>{{ _('时间') }}</th><th>{{ _('结果数') }}</th><th>{{ _('通过率') }}</th></tr></thead><tbody>{% for item in run_records %}<tr><td class="run-number">#{{ '%02d'|format(run_records|length - loop.index0) }}</td><td><a class="table-link" href="/runs/{{ item.run.id }}">{{ item.run.name }}</a></td><td>{{ item.run.product_version or _('未指定版本') }}</td><td>{{ (item.run.completed_at or item.run.created_at).strftime('%Y-%m-%d %H:%M') }}</td><td>{{ item.summary.total }}</td><td><strong>{{ item.summary.pass_rate }}%</strong></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-inline"><p class="muted">{{ _('暂无运行数据。') }}</p></div>{% endif %}
 </section>
+<script>
+(() => {
+  const card = document.querySelector('.quality-chart-card');
+  const tooltip = card?.querySelector('.quality-chart-tooltip');
+  if (!tooltip) return;
+  const fields = {
+    run: tooltip.querySelector('[data-tooltip-run]'),
+    version: tooltip.querySelector('[data-tooltip-version]'),
+    time: tooltip.querySelector('[data-tooltip-time]'),
+    rate: tooltip.querySelector('[data-tooltip-rate]'),
+    total: tooltip.querySelector('[data-tooltip-total]'),
+    passed: tooltip.querySelector('[data-tooltip-passed]'),
+    failed: tooltip.querySelector('[data-tooltip-failed]'),
+    error: tooltip.querySelector('[data-tooltip-error]'),
+    skipped: tooltip.querySelector('[data-tooltip-skipped]'),
+    link: tooltip.querySelector('[data-tooltip-link]'),
+  };
+  const show = (point, event) => {
+    const data = point.dataset;
+    fields.run.textContent = data.runName;
+    fields.version.textContent = data.version;
+    fields.time.textContent = data.time;
+    fields.rate.textContent = `${data.rate}%`;
+    fields.total.textContent = data.total;
+    fields.passed.textContent = data.passed;
+    fields.failed.textContent = data.failed;
+    fields.error.textContent = data.error;
+    fields.skipped.textContent = data.skipped;
+    fields.link.href = data.runUrl;
+    tooltip.hidden = false;
+    const source = event?.clientX === undefined ? point.getBoundingClientRect() : { left: event.clientX, top: event.clientY, right: event.clientX, bottom: event.clientY };
+    const left = Math.min(source.left + 14, window.innerWidth - tooltip.offsetWidth - 12);
+    const top = Math.min(source.bottom + 14, window.innerHeight - tooltip.offsetHeight - 12);
+    tooltip.style.left = `${Math.max(12, left)}px`;
+    tooltip.style.top = `${Math.max(12, top)}px`;
+  };
+  const hide = () => { tooltip.hidden = true; };
+  card.querySelectorAll('.quality-chart-point').forEach((point) => {
+    point.addEventListener('mouseenter', (event) => show(point, event));
+    point.addEventListener('mousemove', (event) => show(point, event));
+    point.addEventListener('mouseleave', hide);
+    point.addEventListener('focus', () => show(point));
+    point.addEventListener('blur', hide);
+    point.addEventListener('click', () => { window.location.href = point.dataset.runUrl; });
+    point.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        window.location.href = point.dataset.runUrl;
+      }
+    });
+  });
+})();
+</script>
 {% endblock %}

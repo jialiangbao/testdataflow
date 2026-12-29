@@ -281,8 +281,8 @@ def quality_dashboard_page(
     plot_width = chart_width - chart_padding["left"] - chart_padding["right"]
     plot_height = chart_height - chart_padding["top"] - chart_padding["bottom"]
     y_ticks = [
-        {"value": value, "y": round(chart_padding["top"] + (100 - value) / 100 * plot_height, 1)}
-        for value in (100, 50, 0)
+        {"value": value, "y": round(chart_padding["top"] + (100 - value) / 100 * plot_height, 1), "threshold": value == 95}
+        for value in (100, 95, 50, 0)
     ]
     for version, items in sorted(grouped_chart_runs.items(), key=lambda pair: pair[0]):
         chart_points = []
@@ -305,13 +305,17 @@ def quality_dashboard_page(
                     "x": round(x, 1),
                     "y": round(y, 1),
                     "rate": summary.pass_rate,
+                    "run_number": index + 1,
                     "date_label": run_time.strftime("%m-%d"),
                     "show_tick": index in tick_indices,
+                    "run_id": run.id,
                     "run_name": run.name,
                     "version": version,
                     "time": run_time.strftime("%Y-%m-%d %H:%M"),
+                    "total": summary.total,
                     "passed": summary.passed,
-                    "failed": summary.failed + summary.error,
+                    "failed": summary.failed,
+                    "error": summary.error,
                     "skipped": summary.skipped,
                 }
             )
@@ -326,6 +330,7 @@ def quality_dashboard_page(
                 "path": chart_path,
                 "latest_rate": chart_points[-1]["rate"],
                 "count": len(chart_points),
+                "recent_runs": list(reversed(chart_points[-5:])),
             }
         )
 

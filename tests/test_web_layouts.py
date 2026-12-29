@@ -112,6 +112,11 @@ def test_new_layout_pages_render_with_data(session_client: TestClient, project):
     assert quality_page.context["selected_version"] == "0.3.27"
     assert [series["version"] for series in quality_page.context["chart_series"]] == ["0.3.27"]
     assert 'class="quality-chart-crosshair"' in quality_page.text
+    assert 'class="quality-chart-tooltip"' in quality_page.text
+    assert 'data-run-url="/runs/' in quality_page.text
+    assert 'class="quality-run-chip' in quality_page.text
+    assert "chart-threshold-line" in quality_page.text
+    assert 'class="run-number"' in quality_page.text
     assert "chart-date-label" in quality_page.text
     filtered_quality = session_client.get(
         f"/projects/{project_id}/quality", params={"product_version": "0.3.26"}
