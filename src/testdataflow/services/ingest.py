@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..junit import ParsedResult
 from ..models import TestResult, TestRun, utcnow
-from ..schemas import ClassSummary, RunSummaryOut
+from ..schemas import ClassSummary, ImportDiagnostics, RunSummaryOut
 
 
 def compute_pass_rate(passed: int, total: int, skipped: int = 0) -> float:
@@ -32,6 +34,83 @@ def _result_fields(result: ParsedResult) -> dict:
         "properties": result.properties,
         "executed_at": result.executed_at,
     }
+
+
+@dataclass
+class ImportBatchAnalysis:
+    results: list[ParsedResult]
+    diagnostics: ImportDiagnostics
+    collisions: list[dict]
+
+
+def analyze_import_batch(
+    results: list[ParsedResult], sources: list[str] | None = None
+) -> ImportBatchAnalysis:
+    if sources is None:
+        sources = [f"results[{index}]" for index in range(len(results))]
+    if len(sources) != len(results):
+        raise ValueError("sources must contain one label per result")
+
+    grouped: dict[tuple[str, int], list[tuple[ParsedResult, str]]] = {}
+    for result, source in zip(results, sources):
+        key = (result.result_key, result.iteration)
+        grouped.setdefault(key, []).append((result, (source or "unknown source")[:256]))
+
+    unique_results: list[ParsedResult] = []
+    collisions: list[dict] = []
+    duplicate_identical = 0
+    for (result_key, iteration), entries in grouped.items():
+        variants: list[dict] = []
+        for result, source in entries:
+            fields = _result_fields(result)
+            variant = next((item for item in variants if item["fields"] == fields), None)
+            if variant is None:
+                variant = {"fields": fields, "result": result, "sources": []}
+                variants.append(variant)
+            variant["sources"].append(source)
+
+        duplicate_identical += sum(len(variant["sources"]) - 1 for variant in variants)
+        if len(variants) == 1:
+            unique_results.append(variants[0]["result"])
+            continue
+
+        differing_fields = [
+            field
+            for field in variants[0]["fields"]
+            if any(variant["fields"][field] != variants[0]["fields"][field] for variant in variants[1:])
+        ]
+        collisions.append(
+            {
+                "result_key": result_key,
+                "iteration": iteration,
+                "differing_fields": differing_fields,
+                "variants": [
+                    {
+                        "sources": variant["sources"],
+                        "suite_name": variant["result"].suite_name,
+                        "class_name": variant["result"].class_name,
+                        "name": variant["result"].name,
+                        "node_id": variant["result"].node_id,
+                        "status": variant["result"].status,
+                        "duration_ms": variant["result"].duration_ms,
+                    }
+                    for variant in variants
+                ],
+            }
+        )
+
+    diagnostics = ImportDiagnostics(
+        received=len(results),
+        unique_identities=len(grouped),
+        duplicate_identical=duplicate_identical,
+        collisions=len(collisions),
+        identity_fallbacks=sum(result.node_id is None for result in results),
+    )
+    return ImportBatchAnalysis(
+        results=unique_results,
+        diagnostics=diagnostics,
+        collisions=collisions,
+    )
 
 
 def upsert_results(

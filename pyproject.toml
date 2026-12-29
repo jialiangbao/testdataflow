@@ -1,6 +1,6 @@
 [project]
 name = "testdataflow"
-version = "0.1.0"
+version = "0.2.0"
 description = "Lightweight test data center: auth, API keys, case repository and test runs"
 readme = "README.md"
 requires-python = ">=3.12"

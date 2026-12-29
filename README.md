@@ -20,7 +20,7 @@
 
 Python 3.12+ · FastAPI · SQLAlchemy · SQLite · Docker Compose
 
-[为什么选择](#为什么选择-testdataflow) · [功能一览](#功能一览) · [界面预览](#界面预览) · [快速开始](#快速开始) · [自动化集成](#自动化集成) · [同类对比](#与同类项目对比) · [API 文档](#api-文档) · [参与贡献](#参与贡献)
+[为什么选择](#为什么选择-testdataflow) · [功能一览](#功能一览) · [界面预览](#界面预览) · [快速开始](#快速开始) · [测试运行与 CI 集成](#自动化集成与-ci-测试运行) · [同类对比](#与同类项目对比) · [API 文档](#api-文档) · [参与贡献](#参与贡献)
 
 </div>
 
@@ -70,7 +70,7 @@ flowchart LR
 | 用例编辑 | 右侧抽屉式编辑，维护前置条件、步骤、预期结果、优先级与标签，关闭前提示未保存修改 |
 | 执行类型 | 手工与自动化独立管理，普通标签不会改变执行类型 |
 | 手动测试运行 | 默认选择项目全部用例，也可搜索并勾选子集，运行保留所选用例 ID 快照 |
-| 自动化结果接入 | 上传一份或多份 JUnit XML，或通过 API 批量写入 JSON 结果 |
+| 自动化结果接入 | 项目级 CI 接入说明，支持 Jenkins、GitLab CI、GitHub Actions 与通用 API；导入一份或多份 JUnit XML，或批量写入 JSON 结果，并将产品版本作为运行字段保存 |
 | 幂等更新 | 同一运行中的相同结果按标识与迭代次数更新，支持重复导入和追加结果 |
 | 结果分析 | 通过、失败、错误、跳过统计，支持耗时、按类分布、状态筛选和关键词搜索 |
 | 执行证据 | 保留失败信息、堆栈、标准输出、标准错误、JUnit properties 与 Allure 报告链接 |
@@ -179,6 +179,8 @@ docker run -d --name testdataflow \
 
 打开 **http://127.0.0.1:8000**，使用 `.env` 中配置的管理员账号登录。
 
+> 当前文档中的预构建镜像仍是最近已发布的 `0.1.0`。要在新镜像发布前运行 `0.2.0` 源码，请使用下方“从源码 Docker Compose 部署”方式。
+>
 > 也可以先执行 `docker pull ghcr.io/jialiangbao/testdataflow:0.1.0` 单独拉取镜像。升级时替换镜像标签并保留 `tdf_data` 卷即可。
 
 ### 方式二：Docker Compose 从源码构建
@@ -285,140 +287,144 @@ Compose 使用 `tdf_data` 命名卷挂载容器内的 `/app/data`，SQLite 数�
 - API Key 权限范围不是项目级权限隔离，不应将当前实现视为多租户访问控制系统。
 - 修改与升级前备份持久化数据和必要配置。
 
-## 自动化集成
+## 自动化集成与 CI 测试运行
 
-TestDataFlow 的设计目标之一，就是让手工用例库和自动化 CI 结果进入同一套数据模型，而不强制你先维护一份完整的用例映射。
+TestDataFlow 将手工测试和自动化执行结果放在同一个**测试运行**视图中。手工运行从项目用例库选择范围；CI 运行则由流水线上传 JUnit XML（或通过 JSON API 写入结果），无需预先建立用例映射。每个运行都可以记录被测产品版本，CI 平台、构建号、提交和分支等信息放在运行元数据中。
 
-### 1. 准备 API Key
+在项目的 **测试运行 → CI 接入说明** 页面可以查看当前项目 ID、复制导入接口完整地址，并切换通用 API、Jenkins、GitLab CI 和 GitHub Actions 示例。页面中的接口路径是相对路径；CI 中请设置自己的 `TDF_URL`，不要照抄某个部署环境的地址。
 
-登录 Web 页面，在 **API Keys** 中创建密钥，按需选择 `read` / `write` 权限。创建后自动保存，可在列表中复制；不再使用时可立即撤销。
+### JUnit 导入的数据模型
 
-新密钥以加密副本保存供登录用户复制，认证仍使用哈希校验。旧版仅保存哈希的密钥仍可用于认证，但无法恢复原文；需要复制时请创建新密钥替换。
+导入接口：`POST /api/v1/projects/{project_id}/runs/import`，需要带 `write` 权限的 API Key。使用 multipart 表单提交：
 
-在本地环境或 CI 凭据中设置：
+| 字段 | 必需 | 含义与建议 |
+| --- | --- | --- |
+| `files` | 是 | 一个或多个 JUnit XML 文件，可重复传入此字段 |
+| `name` | 新建运行时是 | 测试运行名称；建议包含流水线名和构建号。同项目同名运行会被继续更新，不会自动创建新运行 |
+| `run_id` | 否 | 指定已有运行时使用；与 `name` 二选一，运行必须属于当前项目 |
+| `product_version` | 否 | 本次被测产品版本，作为运行的一等字段单独保存，例如 `2.4.1` |
+| `metadata` | 否 | JSON 对象字符串，适合保存 `ci_provider`、`build_number`、`commit`、`branch`、`environment` 等 CI 上下文 |
 
-```bash
-export TDF_URL="http://127.0.0.1:8000"
-export TDF_TOKEN="<your-api-key>"
+运行名称用于识别一次流水线运行；`product_version` 用于按产品版本查看和统计质量；`metadata` 保存构建上下文。不要把产品版本只塞进运行名称或 metadata，否则版本筛选和趋势统计无法直接使用该字段。
+
+JUnit 结果按测试标识和迭代次数幂等写入：重复上传会更新匹配结果；不同构建应使用新的运行名称，或明确传入目标 `run_id`。同一批导入若出现相同测试标识和迭代次数但结果内容冲突，接口返回 HTTP 409 并拒绝整批写入；内容完全相同的重复项会去重。导入响应会返回运行 ID、新增和更新数量、汇总信息及诊断计数。
+
+### 快速导入与 API Key
+
+登录 Web 页面，在 **API Keys** 中创建带 `write` 权限的密钥。将 API Key 保存到 CI 的 Secret/Credentials；URL、项目 ID 和产品版本可作为普通 CI Variables 配置：
+
+```text
+TDF_URL=https://<your-testdataflow-host>
+TDF_PROJECT_ID=<your-project-id>
+TDF_API_KEY=<store-this-as-a-secret>
+PRODUCT_VERSION=<version-under-test>
+RUN_NAME=<pipeline-and-build-name>
+BUILD_NUMBER=<ci-build-number>
 ```
 
-> 不要把实际密钥写入代码或提交到仓库。下方示例假设项目 ID 为 `1`，请替换为实际项目 ID。
+不要把真实 API Key 写入代码、日志或提交到仓库。以下示例均假设 JUnit 报告路径为 `test-results/junit.xml`；请按实际测试框架调整。
 
-### 2. 生成并导入 JUnit 报告
-
-以 pytest 为例：
+### 通用 API
 
 ```bash
 python -m pytest --junitxml=test-results/junit.xml
 
 curl --fail-with-body \
-  "$TDF_URL/api/v1/projects/1/runs/import" \
-  -H "Authorization: Bearer $TDF_TOKEN" \
-  --form-string "name=nightly-main" \
+  "$TDF_URL/api/v1/projects/$TDF_PROJECT_ID/runs/import" \
+  -H "Authorization: Bearer $TDF_API_KEY" \
+  --form-string "name=${RUN_NAME}" \
+  --form-string "product_version=${PRODUCT_VERSION}" \
+  --form-string "metadata={\"ci_provider\":\"generic\",\"build_number\":\"${BUILD_NUMBER}\"}" \
   --form "files=@test-results/junit.xml;type=application/xml"
 ```
 
-也可以追加到已有运行：
+一次导入多份报告时，重复添加 `files` 字段。追加到已有运行时可用 `run_id` 代替 `name`，两者不要同时传入。
 
-```bash
-curl --fail-with-body \
-  "$TDF_URL/api/v1/projects/1/runs/import" \
-  -H "Authorization: Bearer $TDF_TOKEN" \
-  --form-string "run_id=3" \
-  --form "files=@test-results/junit.xml;type=application/xml"
+### Jenkins
+
+将 API Key 保存为 Secret Text Credential（例如 `testdataflow-api-key`），并设置 `TDF_URL`、`TDF_PROJECT_ID` 和 `PRODUCT_VERSION`。在流水线结束阶段上传，并用 `post { always { ... } }` 尽量保留失败构建的结果：
+
+```groovy
+post {
+  always {
+    withCredentials([string(credentialsId: 'testdataflow-api-key', variable: 'TDF_API_KEY')]) {
+      sh '''
+        if [ -f test-results/junit.xml ]; then
+          curl --fail-with-body \
+            "$TDF_URL/api/v1/projects/$TDF_PROJECT_ID/runs/import" \
+            -H "Authorization: Bearer $TDF_API_KEY" \
+            --form-string "name=${JOB_NAME} #${BUILD_NUMBER}" \
+            --form-string "product_version=${PRODUCT_VERSION}" \
+            --form-string "metadata={\"ci_provider\":\"jenkins\",\"build_number\":\"${BUILD_NUMBER}\",\"commit\":\"${GIT_COMMIT}\"}" \
+            --form "files=@test-results/junit.xml;type=application/xml"
+        fi
+      '''
+    }
+  }
+}
 ```
 
-同名运行已存在时，结果会更新到该运行。响应包含运行 ID、新增数量、更新数量和汇总信息。`files` 字段可以重复传入，以导入多份报告。
+### GitLab CI
 
-在 Jenkins 中，将密钥保存为凭据并注入环境变量，即可在测试完成后的流水线步骤中调用相同接口。即使测试失败，也应安排执行报告上传步骤。
-
-#### GitHub Actions 上传示例
+将 `TDF_API_KEY` 配置为 Masked CI/CD Variable；其余变量可在项目或群组 Variables 中配置。`after_script` 中先检查报告文件是否存在：
 
 ```yaml
-- name: Run tests
-  run: python -m pytest --junitxml=test-results/junit.xml
+after_script:
+  - |
+    if [ -f test-results/junit.xml ]; then
+      curl --fail-with-body \
+        "$TDF_URL/api/v1/projects/$TDF_PROJECT_ID/runs/import" \
+        -H "Authorization: Bearer $TDF_API_KEY" \
+        --form-string "name=${CI_PROJECT_NAME} #${CI_PIPELINE_ID}" \
+        --form-string "product_version=${PRODUCT_VERSION}" \
+        --form-string "metadata={\"ci_provider\":\"gitlab-ci\",\"build_number\":\"${CI_PIPELINE_ID}\",\"commit\":\"${CI_COMMIT_SHA}\",\"branch\":\"${CI_COMMIT_REF_NAME}\"}" \
+        --form "files=@test-results/junit.xml;type=application/xml"
+    fi
+```
 
+### GitHub Actions
+
+将 `TDF_API_KEY` 添加为 Actions Secret；将 `TDF_URL`、`TDF_PROJECT_ID` 和 `PRODUCT_VERSION` 配置为 Variables。上传步骤使用 `if: always()`，并先检查报告是否已生成：
+
+```yaml
 - name: Upload report to TestDataFlow
   if: always()
+  env:
+    TDF_URL: ${{ vars.TDF_URL }}
+    TDF_PROJECT_ID: ${{ vars.TDF_PROJECT_ID }}
+    TDF_API_KEY: ${{ secrets.TDF_API_KEY }}
+    PRODUCT_VERSION: ${{ vars.PRODUCT_VERSION }}
   run: |
-    curl --fail-with-body \
-      "${{ secrets.TDF_URL }}/api/v1/projects/1/runs/import" \
-      -H "Authorization: Bearer ${{ secrets.TDF_TOKEN }}" \
-      --form-string "name=${GITHUB_WORKFLOW}-${GITHUB_RUN_ID}" \
-      --form "files=@test-results/junit.xml;type=application/xml"
+    if [ -f test-results/junit.xml ]; then
+      curl --fail-with-body \
+        "$TDF_URL/api/v1/projects/$TDF_PROJECT_ID/runs/import" \
+        -H "Authorization: Bearer $TDF_API_KEY" \
+        --form-string "name=${GITHUB_WORKFLOW} #${GITHUB_RUN_NUMBER}" \
+        --form-string "product_version=${PRODUCT_VERSION}" \
+        --form-string "metadata={\"ci_provider\":\"github-actions\",\"build_number\":\"${GITHUB_RUN_ID}\",\"commit\":\"${GITHUB_SHA}\",\"branch\":\"${GITHUB_REF_NAME}\"}" \
+        --form "files=@test-results/junit.xml;type=application/xml"
+    fi
 ```
 
-### 3. 直接写入 JSON 结果
+### 直接写入 JSON 结果与同步用例库
 
-适合自定义测试框架或内部任务平台：
+自定义测试框架可先创建运行并设置 `product_version`，再通过 JSON API 写入结果：
 
 ```bash
 curl --fail-with-body \
-  "$TDF_URL/api/v1/runs/3/results" \
-  -H "Authorization: Bearer $TDF_TOKEN" \
+  "$TDF_URL/api/v1/projects/$TDF_PROJECT_ID/runs" \
+  -H "Authorization: Bearer $TDF_API_KEY" \
   -H "Content-Type: application/json" \
-  --data '[
-    {
-      "name": "test_login",
-      "node_id": "tests::test_login",
-      "status": "passed",
-      "duration_ms": 1200
-    },
-    {
-      "name": "test_checkout",
-      "node_id": "tests::test_checkout",
-      "status": "failed",
-      "message": "Expected total to equal 100"
-    }
-  ]'
+  --data '{"name":"nightly-main","product_version":"2.4.1","metadata":{"ci_provider":"custom","build_number":"1842"}}'
 ```
 
-### 4. 按需同步用例库
+使用响应中的运行 ID 提交结果到 `POST /api/v1/runs/{run_id}/results`。自动化结果不要求同步用例库；如果还要维护用例说明，可调用 `POST /api/v1/projects/{project_id}/cases/bulk`，按 `identifier` 批量新增或更新。API 中的 `folder` / `folder_id` 对应界面中的**所属模块**。
 
-自动化结果可以直接导入；如果还需要在用例库中维护测试说明，可按 `identifier` 批量新增或更新：
+### 结果标识规则与配套示例
 
-```bash
-curl --fail-with-body \
-  "$TDF_URL/api/v1/projects/1/cases/bulk" \
-  -H "Authorization: Bearer $TDF_TOKEN" \
-  -H "Content-Type: application/json" \
-  --data '{
-    "cases": [
-      {
-        "identifier": "events::test_total_events",
-        "name": "校验事件总数",
-        "class_name": "EventsTest",
-        "folder": "Operations/Events",
-        "automated": true,
-        "tags": ["smoke"],
-        "steps": [
-          {"order": 1, "action": "打开事件页面", "expected": "显示事件列表"},
-          {"order": 2, "action": "检查事件总数", "expected": "总数与查询结果一致"}
-        ]
-      }
-    ]
-  }'
-```
+同一运行中，结果按 `(result_key, iteration)` 更新：优先使用 JUnit properties 中的 `pytest_nodeid`；没有该属性时使用 `classname::name`。`iteration` 用于区分同一结果的不同迭代，默认值为 `0`。
 
-API 中的 `folder` / `folder_id` 对应界面上的**所属模块**。
-
-### 结果标识规则
-
-同一运行中，结果按 `(result_key, iteration)` 更新：
-
-1. 优先使用 JUnit properties 中的 `pytest_nodeid`。
-2. 没有该属性时，使用 `classname::name`。
-3. `iteration` 用于区分同一结果的不同迭代，默认值为 `0`。
-
-### 配套自动化示例
-
-仓库 [autotest-testdataflow](https://github.com/jialiangbao/autotest-testdataflow) 提供了完整的端到端示例：
-
-- pytest + Playwright 独立用例与页面对象
-- Jenkins 动态勾选用例、执行测试
-- 自动同步用例到 TestDataFlow
-- 上传 JUnit/Allure 报告并在 Jenkins 中生成 Allure 报告
-- 按产品版本和时间命名测试运行
+仓库 [autotest-testdataflow](https://github.com/jialiangbao/autotest-testdataflow) 提供 pytest + Playwright、Jenkins 动态选择用例、用例同步、JUnit/Allure 上传和按产品版本记录测试运行的端到端示例。
 
 ## MCP Server（AI Agent 集成）
 
@@ -585,7 +591,7 @@ uv run pytest -q
 
 ## Roadmap
 
-当前版本为 `0.1.0`，以下方向来自实际使用需求，欢迎在 Issues 中投票或补充：
+当前版本为 `0.2.0`，以下方向来自实际使用需求，欢迎在 Issues 中投票或补充：
 
 - 增加 GitHub Actions、GitLab CI 示例模板
 - 用例与结果的 CSV 导入导出

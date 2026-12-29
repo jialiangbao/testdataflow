@@ -121,6 +121,7 @@ class TestRun(Base):
     )
     name: Mapped[str] = mapped_column(String(512))
     run_type: Mapped[str] = mapped_column(String(32), default="JUNIT")
+    product_version: Mapped[str | None] = mapped_column(String(128), default=None)
     status: Mapped[str] = mapped_column(String(32), default="COMPLETED")
     note: Mapped[str | None] = mapped_column(Text, default=None)
     allure_url: Mapped[str | None] = mapped_column(String(1024), default=None)

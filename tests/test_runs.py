@@ -15,7 +15,12 @@ def _upload(client: TestClient, project_id: int, *, xml: str = SAMPLE_JUNIT, **d
 
 def test_junit_import_without_case_mapping(session_client: TestClient, project):
     project_id = project["id"]
-    first = _upload(session_client, project_id, name="Enterprise--0.3.26-Scheduled-20261221")
+    first = _upload(
+        session_client,
+        project_id,
+        name="Enterprise--0.3.26-Scheduled-20261221",
+        product_version="0.3.26",
+    )
     assert first.status_code == 200, first.text
     body = first.json()
     assert body["imported"] == 4
@@ -33,6 +38,7 @@ def test_junit_import_without_case_mapping(session_client: TestClient, project):
         "by_class": summary["by_class"],
     }
     run_id = body["run_id"]
+    assert session_client.get(f"/api/v1/runs/{run_id}").json()["product_version"] == "0.3.26"
 
     # No cases are needed or created: runs are independent from the case library.
     assert session_client.get(f"/api/v1/projects/{project_id}/cases").json()["total"] == 0
@@ -55,6 +61,7 @@ def test_junit_import_without_case_mapping(session_client: TestClient, project):
     second = _upload(session_client, project_id, name="Enterprise--0.3.26-Scheduled-20261221")
     assert second.status_code == 200
     assert second.json()["run_id"] == run_id
+    assert session_client.get(f"/api/v1/runs/{run_id}").json()["product_version"] == "0.3.26"
     assert second.json()["imported"] == 0
     assert second.json()["updated"] == 4
     assert session_client.get(f"/api/v1/runs/{run_id}/summary").json()["total"] == 4
@@ -87,7 +94,131 @@ def test_junit_import_without_case_mapping(session_client: TestClient, project):
     assert patched.json()["allure_url"] == "http://jenkins/job/demo/1/allure/"
     assert patched.json()["note"] == "daily run"
     assert patched.json()["metadata"] == {"edition": "Enterprise", "version": "0.3.26"}
+    assert patched.json()["product_version"] == "0.3.26"
     assert patched.json()["result_count"] == 5
+
+
+def test_junit_import_deduplicates_identical_results_and_reports_diagnostics(
+    session_client: TestClient, project
+):
+    xml = '<testsuite name="suite"><testcase classname="AuthTest" name="test_login" time="0.1"/></testsuite>'
+    response = session_client.post(
+        f"/api/v1/projects/{project['id']}/runs/import",
+        data={"name": "identical-duplicates"},
+        files=[
+            ("files", ("part-a.xml", xml.encode(), "application/xml")),
+            ("files", ("part-b.xml", xml.encode(), "application/xml")),
+        ],
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["imported"] == 1
+    assert body["updated"] == 0
+    assert body["diagnostics"] == {
+        "received": 2,
+        "unique_identities": 1,
+        "duplicate_identical": 1,
+        "collisions": 0,
+        "identity_fallbacks": 2,
+    }
+    assert session_client.get(f"/api/v1/runs/{body['run_id']}/results").json()["total"] == 1
+
+
+def test_junit_import_rejects_conflicting_identity_without_creating_run(
+    session_client: TestClient, project
+):
+    passed = '<testsuite name="suite"><testcase classname="AuthTest" name="test_login" time="0.1"/></testsuite>'
+    failed = '<testsuite name="suite"><testcase classname="AuthTest" name="test_login" time="0.2"><failure message="bad">trace</failure></testcase></testsuite>'
+    response = session_client.post(
+        f"/api/v1/projects/{project['id']}/runs/import",
+        data={"name": "conflicting-duplicates"},
+        files=[
+            ("files", ("part-a.xml", passed.encode(), "application/xml")),
+            ("files", ("part-b.xml", failed.encode(), "application/xml")),
+        ],
+    )
+
+    assert response.status_code == 409
+    body = response.json()
+    assert body["code"] == "result_identity_collision"
+    assert body["message"] == "测试结果导入包含冲突的测试标识"
+    assert body["diagnostics"]["received"] == 2
+    assert body["diagnostics"]["collisions"] == 1
+    collision = body["collisions"][0]
+    assert collision["result_key"] == "AuthTest::test_login"
+    assert collision["iteration"] == 0
+    assert "status" in collision["differing_fields"]
+    assert {source for variant in collision["variants"] for source in variant["sources"]} == {
+        "part-a.xml",
+        "part-b.xml",
+    }
+    assert session_client.get(f"/api/v1/projects/{project['id']}/runs").json()["total"] == 0
+
+
+def test_json_result_push_rejects_conflict_without_writing_results(
+    session_client: TestClient, project
+):
+    run = session_client.post(
+        f"/api/v1/projects/{project['id']}/runs", json={"name": "json-collision"}
+    ).json()
+    payload = [
+        {
+            "name": "test_login",
+            "class_name": "AuthTest",
+            "node_id": "auth::test_login",
+            "status": "passed",
+        },
+        {
+            "name": "test_login",
+            "class_name": "AuthTest",
+            "node_id": "auth::test_login",
+            "status": "failed",
+            "message": "bad",
+        },
+    ]
+
+    response = session_client.post(f"/api/v1/runs/{run['id']}/results", json=payload)
+
+    assert response.status_code == 409
+    body = response.json()
+    assert body["code"] == "result_identity_collision"
+    assert body["collisions"][0]["result_key"] == "auth::test_login"
+    assert body["collisions"][0]["variants"][0]["sources"] == ["results[0]"]
+    assert body["collisions"][0]["variants"][1]["sources"] == ["results[1]"]
+    assert session_client.get(f"/api/v1/runs/{run['id']}/results").json()["total"] == 0
+    assert session_client.get(f"/api/v1/runs/{run['id']}").json()["status"] == "OPEN"
+
+
+def test_json_result_push_keeps_distinct_iterations(
+    session_client: TestClient, project
+):
+    run = session_client.post(
+        f"/api/v1/projects/{project['id']}/runs", json={"name": "distinct-iterations"}
+    ).json()
+    payload = [
+        {
+            "name": "test_retry",
+            "class_name": "AuthTest",
+            "node_id": "auth::test_retry",
+            "status": "failed",
+            "iteration": 0,
+        },
+        {
+            "name": "test_retry",
+            "class_name": "AuthTest",
+            "node_id": "auth::test_retry",
+            "status": "passed",
+            "iteration": 1,
+        },
+    ]
+
+    response = session_client.post(f"/api/v1/runs/{run['id']}/results", json=payload)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["diagnostics"]["unique_identities"] == 2
+    assert response.json()["diagnostics"]["collisions"] == 0
+    assert session_client.get(f"/api/v1/runs/{run['id']}/results").json()["total"] == 2
 
 
 def test_pass_rate_excludes_skipped_consistently(session_client, project):
@@ -112,11 +243,17 @@ def test_pass_rate_excludes_skipped_consistently(session_client, project):
 def test_json_result_push_and_run_crud(session_client: TestClient, project):
     created = session_client.post(
         f"/api/v1/projects/{project['id']}/runs",
-        json={"name": "manual-run", "metadata": {"source": "api"}},
+        json={"name": "manual-run", "product_version": " 0.4.0 ", "metadata": {"source": "api"}},
     )
     assert created.status_code == 201
+    assert created.json()["product_version"] == "0.4.0"
     run_id = created.json()["id"]
     assert created.json()["status"] == "OPEN"
+    version_updated = session_client.patch(
+        f"/api/v1/runs/{run_id}", json={"product_version": "0.4.1"}
+    )
+    assert version_updated.status_code == 200
+    assert version_updated.json()["product_version"] == "0.4.1"
 
     payload = [
         {

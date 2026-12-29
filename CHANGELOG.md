@@ -4,10 +4,13 @@ All notable changes to TestDataFlow are documented in this file.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 ### Added
 
 - Read-only MCP server (`tdf-mcp`) for AI agents, with failure context (logs + matched cases), quality trends, recurring failure analysis, and case search
 - Chinese and English MCP server documentation with Claude Code and Claude Desktop setup examples
+- Import diagnostics for JUnit and JSON result batches, including identical-result deduplication and rejection of conflicting test identities
 
 ## [0.1.0] - 2026-12-23
 

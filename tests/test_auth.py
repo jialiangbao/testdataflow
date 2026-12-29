@@ -13,12 +13,16 @@ def test_health(client: TestClient):
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "service": "testdataflow", "version": __version__}
     assert client.app.openapi()["info"]["version"] == __version__
-    assert f"TestDataFlow v{__version__}" in client.get("/login").text
+    login_page = client.get("/login").text
+    assert f"TestDataFlow v{__version__}" in login_page
+    assert "/static/testdataflow-icon.png" in login_page
+    assert 'class="brand-logo"' in login_page
 
 
 def test_workspace_displays_product_version(session_client):
     response = session_client.get("/")
     assert f'<span class="product-version">v{__version__}</span>' in response.text
+    assert "testdataflow-icon.png" in response.text
 
 
 def test_login_session_and_logout(client: TestClient):

@@ -20,7 +20,7 @@ Manage projects, module-based test cases, manual test runs, and automated execut
 
 Python 3.12+ · FastAPI · SQLAlchemy · SQLite · Docker Compose
 
-[Why TestDataFlow](#why-testdataflow) · [Features](#features) · [Screenshots](#screenshots) · [Quick Start](#quick-start) · [Automation Integration](#automation-integration) · [Comparison](#how-it-compares) · [API Documentation](#api-documentation) · [Contributing](#contributing)
+[Why TestDataFlow](#why-testdataflow) · [Features](#features) · [Screenshots](#screenshots) · [Quick Start](#quick-start) · [Test Runs & CI Integration](#automation-integration-and-ci-test-runs) · [Comparison](#how-it-compares) · [API Documentation](#api-documentation) · [Contributing](#contributing)
 
 </div>
 
@@ -70,7 +70,7 @@ flowchart LR
 | Case editing | Edit cases in a right-side drawer with preconditions, steps, expected results, priorities, and tags; receive a warning before discarding unsaved changes |
 | Execution types | Manage manual and automated cases independently of ordinary tags |
 | Manual test runs | Select all project cases by default, or search and select a subset; runs retain a snapshot of the selected case IDs |
-| Automated result ingestion | Upload one or more JUnit XML files, or submit JSON results in bulk through the API |
+| Automated result ingestion | Project-scoped CI guide for Jenkins, GitLab CI, GitHub Actions, and generic APIs; import one or more JUnit XML files or bulk-submit JSON results, with product version stored on the run |
 | Idempotent updates | Update matching results within a run by identity and iteration; support repeated imports and appending results |
 | Result analysis | Review passed, failed, error, and skipped counts, duration, breakdown by class, status filters, and keyword search |
 | Execution evidence | Preserve failure messages, stack traces, standard output/error, JUnit properties, and links to Allure reports |
@@ -179,6 +179,8 @@ docker run -d --name testdataflow \
 
 Open **http://127.0.0.1:8000** and sign in with the administrator credentials configured in `.env`.
 
+> The prebuilt image shown here is the latest published image (`0.1.0`). To run the `0.2.0` source before its container image is published, use the Docker Compose from Source option below.
+>
 > You can also run `docker pull ghcr.io/jialiangbao/testdataflow:0.1.0` separately. When upgrading, change the image tag and keep the `tdf_data` volume.
 
 ### Option 2: Docker Compose from Source
@@ -285,140 +287,144 @@ Compose mounts the named volume `tdf_data` at `/app/data`. The SQLite database i
 - API key scopes do not provide project-level isolation. The current implementation should not be treated as a multi-tenant access control system.
 - Back up persistent data and essential configuration before modifications or upgrades.
 
-## Automation Integration
+## Automation Integration and CI Test Runs
 
-One of the design goals of TestDataFlow is to bring manual cases and automated CI results into the same data model without forcing you to maintain a complete case mapping first.
+TestDataFlow brings manual testing and automated results into the same **test run** view. A manual run selects cases from the project repository. A CI run uploads JUnit XML (or writes results through the JSON API) without requiring case mapping first. Each run can record the tested product version as a first-class field; CI provider, build number, commit, and branch belong in run metadata.
 
-### 1. Prepare an API Key
+Open **Test Runs → CI Integration Guide** inside a project to see its project ID, copy the full import URL, and switch between generic API, Jenkins, GitLab CI, and GitHub Actions examples. The guide shows a relative endpoint by default. Set `TDF_URL` to your own deployment URL in CI; do not copy an address from another environment.
 
-Sign in to the web interface and create a key under **API Keys**, selecting the `read` / `write` scopes you need. New keys are saved automatically and can be copied from the list. Revoke them when they are no longer needed.
+### JUnit Import Data Model
 
-New keys have an encrypted copy for signed-in users to retrieve; authentication still uses hash verification. Legacy keys stored only as hashes remain valid for authentication but cannot be recovered. Create a replacement if you need a copyable key.
+Import endpoint: `POST /api/v1/projects/{project_id}/runs/import`. It requires an API key with the `write` scope and accepts multipart form data:
 
-Set these variables in your local environment or CI credential configuration:
+| Field | Required | Meaning and guidance |
+| --- | --- | --- |
+| `files` | Yes | One or more JUnit XML files; repeat this field to upload multiple reports |
+| `name` | For a new run | Test run name; include the pipeline and build number. An existing run with the same name in the project is updated, not duplicated |
+| `run_id` | No | Use this to target an existing run; choose either `run_id` or `name`, and the run must belong to the project |
+| `product_version` | No | Version of the product under test, stored as a first-class run field, such as `2.4.1` |
+| `metadata` | No | JSON object string for CI context such as `ci_provider`, `build_number`, `commit`, `branch`, and `environment` |
 
-```bash
-export TDF_URL="http://127.0.0.1:8000"
-export TDF_TOKEN="<your-api-key>"
+Use the run name to identify a pipeline execution, `product_version` for version-based quality views and trends, and `metadata` for build context. Do not store the product version only in the name or metadata; those fields are not the dedicated version field.
+
+JUnit results are upserted by test identity and iteration. Re-uploading a report updates matching results. Use a new run name for a separate build, or explicitly provide the target `run_id`. If one batch contains conflicting results with the same identity and iteration, the API returns HTTP 409 and rejects the entire batch before writing; identical duplicates are deduplicated. Import responses include run IDs, added/updated counts, summaries, and diagnostic counts.
+
+### Quick Import and API Key
+
+Create an API key with the `write` scope under **API Keys**. Save the key in CI Secrets/Credentials; configure the URL, project ID, and product version as regular CI variables:
+
+```text
+TDF_URL=https://<your-testdataflow-host>
+TDF_PROJECT_ID=<your-project-id>
+TDF_API_KEY=<store-this-as-a-secret>
+PRODUCT_VERSION=<version-under-test>
+RUN_NAME=<pipeline-and-build-name>
+BUILD_NUMBER=<ci-build-number>
 ```
 
-> Never put real keys in source code or commit them to the repository. The examples below assume project ID `1`; replace it with your actual project ID.
+Never put a real API key in source code, logs, or the repository. The examples use `test-results/junit.xml`; adjust the report path for your test framework.
 
-### 2. Generate and Import a JUnit Report
-
-Using pytest as an example:
+### Generic API
 
 ```bash
 python -m pytest --junitxml=test-results/junit.xml
 
 curl --fail-with-body \
-  "$TDF_URL/api/v1/projects/1/runs/import" \
-  -H "Authorization: Bearer $TDF_TOKEN" \
-  --form-string "name=nightly-main" \
+  "$TDF_URL/api/v1/projects/$TDF_PROJECT_ID/runs/import" \
+  -H "Authorization: Bearer $TDF_API_KEY" \
+  --form-string "name=${RUN_NAME}" \
+  --form-string "product_version=${PRODUCT_VERSION}" \
+  --form-string "metadata={\"ci_provider\":\"generic\",\"build_number\":\"${BUILD_NUMBER}\"}" \
   --form "files=@test-results/junit.xml;type=application/xml"
 ```
 
-You can also append results to an existing run:
+Repeat the `files` field to upload multiple reports. To append results to an existing run, pass `run_id` instead of `name`; do not send both.
 
-```bash
-curl --fail-with-body \
-  "$TDF_URL/api/v1/projects/1/runs/import" \
-  -H "Authorization: Bearer $TDF_TOKEN" \
-  --form-string "run_id=3" \
-  --form "files=@test-results/junit.xml;type=application/xml"
+### Jenkins
+
+Save the API key as a Secret Text credential (for example, `testdataflow-api-key`) and configure `TDF_URL`, `TDF_PROJECT_ID`, and `PRODUCT_VERSION` in the pipeline environment. Upload at the end of the pipeline with `post { always { ... } }` so an already-generated report is still sent after a test failure:
+
+```groovy
+post {
+  always {
+    withCredentials([string(credentialsId: 'testdataflow-api-key', variable: 'TDF_API_KEY')]) {
+      sh '''
+        if [ -f test-results/junit.xml ]; then
+          curl --fail-with-body \
+            "$TDF_URL/api/v1/projects/$TDF_PROJECT_ID/runs/import" \
+            -H "Authorization: Bearer $TDF_API_KEY" \
+            --form-string "name=${JOB_NAME} #${BUILD_NUMBER}" \
+            --form-string "product_version=${PRODUCT_VERSION}" \
+            --form-string "metadata={\"ci_provider\":\"jenkins\",\"build_number\":\"${BUILD_NUMBER}\",\"commit\":\"${GIT_COMMIT}\"}" \
+            --form "files=@test-results/junit.xml;type=application/xml"
+        fi
+      '''
+    }
+  }
+}
 ```
 
-If a run with the same name already exists, its results are updated. The response includes the run ID, added and updated result counts, and a summary. Repeat the `files` field to import multiple reports.
+### GitLab CI
 
-In Jenkins, store the key as a credential and inject it as an environment variable. Call the same endpoint in a post-test pipeline step, and ensure report upload runs even when tests fail.
-
-#### GitHub Actions Upload Example
+Store `TDF_API_KEY` as a masked CI/CD variable. Configure the remaining values in project or group Variables. Check that the report exists before uploading it in `after_script`:
 
 ```yaml
-- name: Run tests
-  run: python -m pytest --junitxml=test-results/junit.xml
+after_script:
+  - |
+    if [ -f test-results/junit.xml ]; then
+      curl --fail-with-body \
+        "$TDF_URL/api/v1/projects/$TDF_PROJECT_ID/runs/import" \
+        -H "Authorization: Bearer $TDF_API_KEY" \
+        --form-string "name=${CI_PROJECT_NAME} #${CI_PIPELINE_ID}" \
+        --form-string "product_version=${PRODUCT_VERSION}" \
+        --form-string "metadata={\"ci_provider\":\"gitlab-ci\",\"build_number\":\"${CI_PIPELINE_ID}\",\"commit\":\"${CI_COMMIT_SHA}\",\"branch\":\"${CI_COMMIT_REF_NAME}\"}" \
+        --form "files=@test-results/junit.xml;type=application/xml"
+    fi
+```
 
+### GitHub Actions
+
+Add `TDF_API_KEY` as an Actions Secret. Configure `TDF_URL`, `TDF_PROJECT_ID`, and `PRODUCT_VERSION` as Variables. Use `if: always()` for the upload step and check whether the report was created:
+
+```yaml
 - name: Upload report to TestDataFlow
   if: always()
+  env:
+    TDF_URL: ${{ vars.TDF_URL }}
+    TDF_PROJECT_ID: ${{ vars.TDF_PROJECT_ID }}
+    TDF_API_KEY: ${{ secrets.TDF_API_KEY }}
+    PRODUCT_VERSION: ${{ vars.PRODUCT_VERSION }}
   run: |
-    curl --fail-with-body \
-      "${{ secrets.TDF_URL }}/api/v1/projects/1/runs/import" \
-      -H "Authorization: Bearer ${{ secrets.TDF_TOKEN }}" \
-      --form-string "name=${GITHUB_WORKFLOW}-${GITHUB_RUN_ID}" \
-      --form "files=@test-results/junit.xml;type=application/xml"
+    if [ -f test-results/junit.xml ]; then
+      curl --fail-with-body \
+        "$TDF_URL/api/v1/projects/$TDF_PROJECT_ID/runs/import" \
+        -H "Authorization: Bearer $TDF_API_KEY" \
+        --form-string "name=${GITHUB_WORKFLOW} #${GITHUB_RUN_NUMBER}" \
+        --form-string "product_version=${PRODUCT_VERSION}" \
+        --form-string "metadata={\"ci_provider\":\"github-actions\",\"build_number\":\"${GITHUB_RUN_ID}\",\"commit\":\"${GITHUB_SHA}\",\"branch\":\"${GITHUB_REF_NAME}\"}" \
+        --form "files=@test-results/junit.xml;type=application/xml"
+    fi
 ```
 
-### 3. Write JSON Results Directly
+### Direct JSON Results and Case Synchronization
 
-Useful for custom test frameworks and internal task platforms:
+For a custom test framework, create a run with `product_version` as a top-level field, then submit JSON results:
 
 ```bash
 curl --fail-with-body \
-  "$TDF_URL/api/v1/runs/3/results" \
-  -H "Authorization: Bearer $TDF_TOKEN" \
+  "$TDF_URL/api/v1/projects/$TDF_PROJECT_ID/runs" \
+  -H "Authorization: Bearer $TDF_API_KEY" \
   -H "Content-Type: application/json" \
-  --data '[
-    {
-      "name": "test_login",
-      "node_id": "tests::test_login",
-      "status": "passed",
-      "duration_ms": 1200
-    },
-    {
-      "name": "test_checkout",
-      "node_id": "tests::test_checkout",
-      "status": "failed",
-      "message": "Expected total to equal 100"
-    }
-  ]'
+  --data '{"name":"nightly-main","product_version":"2.4.1","metadata":{"ci_provider":"custom","build_number":"1842"}}'
 ```
 
-### 4. Optionally Synchronize the Case Repository
+Use the returned run ID with `POST /api/v1/runs/{run_id}/results`. Case synchronization is optional. If you also want to maintain case descriptions, call `POST /api/v1/projects/{project_id}/cases/bulk` to create or update cases by `identifier`. The API fields `folder` / `folder_id` correspond to **Module** in the UI.
 
-Automated results can be imported directly. If you also want to maintain test descriptions in the repository, create or update cases in bulk by `identifier`:
+### Result Identity and Companion Example
 
-```bash
-curl --fail-with-body \
-  "$TDF_URL/api/v1/projects/1/cases/bulk" \
-  -H "Authorization: Bearer $TDF_TOKEN" \
-  -H "Content-Type: application/json" \
-  --data '{
-    "cases": [
-      {
-        "identifier": "events::test_total_events",
-        "name": "Verify the total event count",
-        "class_name": "EventsTest",
-        "folder": "Operations/Events",
-        "automated": true,
-        "tags": ["smoke"],
-        "steps": [
-          {"order": 1, "action": "Open the events page", "expected": "The event list is displayed"},
-          {"order": 2, "action": "Check the total event count", "expected": "The count matches the query results"}
-        ]
-      }
-    ]
-  }'
-```
+Within a run, results are upserted by `(result_key, iteration)`. TestDataFlow prefers the `pytest_nodeid` JUnit property and falls back to `classname::name`. `iteration` distinguishes repeated executions of the same result and defaults to `0`.
 
-The API fields `folder` / `folder_id` correspond to the **Module** field in the interface.
-
-### Result Identity
-
-Within a run, results are updated by `(result_key, iteration)`:
-
-1. Use the `pytest_nodeid` JUnit property when present.
-2. Otherwise, use `classname::name`.
-3. `iteration` distinguishes iterations of the same result and defaults to `0`.
-
-### Companion Automation Example
-
-The [autotest-testdataflow](https://github.com/jialiangbao/autotest-testdataflow) repository provides a complete end-to-end example:
-
-- Independent pytest + Playwright cases and page objects
-- Dynamic case selection and execution in Jenkins
-- Automatic case synchronization to TestDataFlow
-- JUnit upload and browsable Allure reports in Jenkins
-- Versioned and timestamped test run names
+The [autotest-testdataflow](https://github.com/jialiangbao/autotest-testdataflow) repository provides an end-to-end example with pytest + Playwright, dynamic Jenkins case selection, case synchronization, JUnit/Allure upload, and test runs grouped by product version.
 
 ## MCP Server (AI Agent Integration)
 
@@ -446,7 +452,7 @@ claude mcp add testdataflow \
   -- uv run --project /path/to/testdataflow tdf-mcp
 ```
 
-Then ask the AI to “analyze the latest failed run for project 1 and suggest fixes using the case repository” or “analyze pass rates and recurring failures across the last 10 runs.” See [docs/mcp.en.md](docs/mcp.en.md) for the full tool list, Claude Desktop configuration, and security boundaries.
+Then ask the AI to “analyze the latest failed run for project 1 and suggest fixes using the case repository” or “analyze pass rates and recurring failures across the last 10 runs.” See [docs/mcp.en.md](docs/mcp.en.md) for the full tool list, Claude Desktop configuration, and security boundaries. Watch the [67-second MCP demo](assets/videos/testdataflow-mcp-short-en.mp4), and see the [English launch kit](docs/launch/mcp-short-en.md) for ready-to-adapt Show HN and Reddit drafts.
 
 ## How It Compares
 
@@ -585,7 +591,7 @@ uv run pytest -q
 
 ## Roadmap
 
-The current version is `0.1.0`. The following directions come from practical usage needs; feedback and votes are welcome in Issues:
+The current version is `0.2.0`. The following directions come from practical usage needs; feedback and votes are welcome in Issues:
 
 - Add GitHub Actions and GitLab CI starter templates
 - CSV import and export for cases and results

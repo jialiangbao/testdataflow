@@ -33,7 +33,7 @@ def test_new_layout_pages_render_with_data(session_client: TestClient, project):
 
     imported = session_client.post(
         f"/api/v1/projects/{project_id}/runs/import",
-        data={"name": "Enterprise--0.3.26-Scheduled-20261221"},
+        data={"name": "Enterprise--0.3.26-Scheduled-20261221", "product_version": "0.3.26"},
         files=[("files", ("junit.xml", SAMPLE_JUNIT.encode(), "application/xml"))],
     )
     assert imported.status_code == 200, imported.text
@@ -87,12 +87,60 @@ def test_new_layout_pages_render_with_data(session_client: TestClient, project):
 
     runs_page = session_client.get(f"/projects/{project_id}/runs").text
     assert "Enterprise--0.3.26-Scheduled-20261221" in runs_page
+    assert "版本 0.3.26" in runs_page
+    assert 'name="product_version"' in runs_page
     assert "66.67%" in runs_page
 
     run_page = session_client.get(f"/runs/{run_id}").text
     assert "test_failure" in run_page
+    assert "版本 0.3.26" in run_page
+    assert 'value="0.3.26"' in run_page
     assert "按类分布" in run_page
     assert "EventsTest" in run_page
+
+
+def test_ci_integration_guide_is_project_scoped_and_linked(session_client: TestClient, project):
+    project_id = project["id"]
+    runs_page = session_client.get(f"/projects/{project_id}/runs")
+    assert runs_page.status_code == 200
+    assert f"/projects/{project_id}/integrations" in runs_page.text
+    assert "手工新建、导入已有报告，或配置 CI 自动上报" in runs_page.text
+    assert "CI 接入说明" in runs_page.text
+
+    guide = session_client.get(f"/projects/{project_id}/integrations")
+    assert guide.status_code == 200
+    assert f"/api/v1/projects/{project_id}/runs/import" in guide.text
+    assert f"data-copy-url=\"/api/v1/projects/{project_id}/runs/import\"" in guide.text
+    assert 'class="integration-quickstart"' in guide.text
+    assert 'class="integration-project-id"' in guide.text
+    assert "window.location.origin" in guide.text
+    assert "http://testserver/api/v1/projects/" not in guide.text
+    for text in (
+        "Jenkins",
+        "GitLab CI",
+        "GitHub Actions",
+        "TDF_PROJECT_ID",
+        "product_version",
+        "files=@test-results/junit.xml",
+        "after_script",
+        "always()",
+    ):
+        assert text in guide.text
+
+    tokens_page = session_client.get("/tokens")
+    assert f"/projects/{project_id}/integrations" in tokens_page.text
+
+
+def test_runs_without_product_version_are_marked_as_unspecified(
+    session_client: TestClient, project
+):
+    run = session_client.post(
+        f"/api/v1/projects/{project['id']}/runs", json={"name": "legacy-run"}
+    ).json()
+    listing = session_client.get(f"/projects/{project['id']}/runs").text
+    detail = session_client.get(f"/runs/{run['id']}").text
+    assert "未指定版本" in listing
+    assert "未指定版本" in detail
 
 
 def test_case_update_steps_and_empty_identifier(session_client: TestClient, project):

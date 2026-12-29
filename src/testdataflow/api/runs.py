@@ -10,6 +10,7 @@ from ..i18n import LocalizedHTTPException as HTTPException
 from ..junit import ParsedResult, parse_junit
 from ..models import Case, Project, TestResult, TestRun, utcnow
 from ..schemas import (
+    ImportDiagnostics,
     ImportResponse,
     ResultIn,
     ResultListOut,
@@ -20,7 +21,7 @@ from ..schemas import (
     RunSummaryOut,
     RunUpdate,
 )
-from ..services.ingest import summarize_run, upsert_results
+from ..services.ingest import analyze_import_batch, summarize_run, upsert_results
 from .deps import AuthContext, get_db, require_scope
 
 router = APIRouter(tags=["runs"])
@@ -89,7 +90,13 @@ def _validated_case_ids(
     return ids
 
 
-def _import_response(db: Session, run: TestRun, imported: int, updated: int) -> ImportResponse:
+def _import_response(
+    db: Session,
+    run: TestRun,
+    imported: int,
+    updated: int,
+    diagnostics: ImportDiagnostics,
+) -> ImportResponse:
     summary = summarize_run(db, run.id)
     return ImportResponse(
         run_id=run.id,
@@ -98,6 +105,7 @@ def _import_response(db: Session, run: TestRun, imported: int, updated: int) -> 
         imported=imported,
         updated=updated,
         summary=summary,
+        diagnostics=diagnostics,
     )
 
 
@@ -134,6 +142,11 @@ def create_run(
 ) -> RunOut:
     _get_project(db, project_id)
     metadata = dict(payload.metadata)
+    product_version = payload.product_version
+    if product_version is None:
+        legacy_version = metadata.get("product_version")
+        if isinstance(legacy_version, str):
+            product_version = legacy_version.strip() or None
     metadata["selected_case_ids"] = _validated_case_ids(
         db, project_id, payload.selected_case_ids
     )
@@ -141,6 +154,7 @@ def create_run(
         project_id=project_id,
         name=payload.name.strip(),
         run_type=payload.run_type,
+        product_version=product_version,
         status="OPEN",
         note=payload.note,
         allure_url=payload.allure_url,
@@ -174,12 +188,18 @@ def update_run(
     selected_case_ids = data.pop("selected_case_ids", None)
     if "name" in data and data["name"] is not None:
         run.name = data["name"].strip()
+    if "product_version" in data:
+        run.product_version = data["product_version"]
     if "note" in data:
         run.note = data["note"]
     if "allure_url" in data:
         run.allure_url = data["allure_url"]
     if "metadata" in data and data["metadata"] is not None:
         run.run_metadata = data["metadata"]
+        if "product_version" not in data and "product_version" in data["metadata"]:
+            legacy_version = data["metadata"]["product_version"]
+            if legacy_version is None or isinstance(legacy_version, str):
+                run.product_version = (legacy_version or "").strip() or None
     if selected_case_ids is not None:
         metadata = dict(run.run_metadata or {})
         metadata["selected_case_ids"] = _validated_case_ids(
@@ -224,19 +244,29 @@ async def import_junit(
     name: str | None = Form(default=None),
     run_id: int | None = Form(default=None),
     run_type: str = Form(default="JUNIT"),
+    product_version: str | None = Form(default=None, max_length=128),
     metadata: str | None = Form(default=None),
     db: Session = Depends(get_db),
     context: AuthContext = Depends(require_scope("write")),
 ) -> ImportResponse:
     """Import JUnit XML straight into a run. No case registration or ID mapping."""
     _get_project(db, project_id)
+    metadata_dict = _parse_metadata(metadata) if metadata else {}
+    resolved_version = (product_version or "").strip() or None
+    if resolved_version is None:
+        legacy_version = metadata_dict.get("product_version")
+        if isinstance(legacy_version, str):
+            resolved_version = legacy_version.strip() or None
     parsed: list[ParsedResult] = []
+    sources: list[str] = []
     for upload in files:
         data = await upload.read()
         if not data.strip():
             continue
         try:
-            parsed.extend(parse_junit(data))
+            file_results = parse_junit(data)
+            parsed.extend(file_results)
+            sources.extend([upload.filename or "uploaded file"] * len(file_results))
         except ValueError as exc:
             raise HTTPException(
                 status_code=400, detail=f"{upload.filename or 'file'}: {exc}",
@@ -245,6 +275,20 @@ async def import_junit(
             ) from exc
     if not parsed:
         raise HTTPException(status_code=400, detail="No test results found in uploaded files")
+
+    analysis = analyze_import_batch(parsed, sources)
+    if analysis.collisions:
+        raise HTTPException(
+            status_code=409,
+            detail="Import contains conflicting test identities",
+            message="测试结果导入包含冲突的测试标识",
+            extra={
+                "code": "result_identity_collision",
+                "collisions": analysis.collisions,
+                "diagnostics": analysis.diagnostics.model_dump(),
+            },
+        )
+    parsed = analysis.results
 
     if run_id is not None:
         run = _get_run(db, run_id)
@@ -266,17 +310,20 @@ async def import_junit(
                 project_id=project_id,
                 name=run_name,
                 run_type=run_type,
+                product_version=resolved_version,
                 status="OPEN",
-                run_metadata=_parse_metadata(metadata),
+                run_metadata=metadata_dict,
                 created_by_id=context.user.id,
             )
             db.add(run)
             db.flush()
-        elif metadata and run.run_metadata in (None, {}):
-            run.run_metadata = _parse_metadata(metadata)
+        elif metadata_dict and run.run_metadata in (None, {}):
+            run.run_metadata = metadata_dict
 
+    if resolved_version is not None:
+        run.product_version = resolved_version
     imported, updated = upsert_results(db, run, parsed)
-    return _import_response(db, run, imported, updated)
+    return _import_response(db, run, imported, updated, analysis.diagnostics)
 
 
 @router.post("/runs/{run_id}/results", response_model=ImportResponse)
@@ -306,8 +353,20 @@ def push_results(
         )
         for item in payload
     ]
-    imported, updated = upsert_results(db, run, parsed)
-    return _import_response(db, run, imported, updated)
+    analysis = analyze_import_batch(parsed)
+    if analysis.collisions:
+        raise HTTPException(
+            status_code=409,
+            detail="Import contains conflicting test identities",
+            message="测试结果导入包含冲突的测试标识",
+            extra={
+                "code": "result_identity_collision",
+                "collisions": analysis.collisions,
+                "diagnostics": analysis.diagnostics.model_dump(),
+            },
+        )
+    imported, updated = upsert_results(db, run, analysis.results)
+    return _import_response(db, run, imported, updated, analysis.diagnostics)
 
 
 @router.get("/runs/{run_id}/results", response_model=ResultListOut)

@@ -22,6 +22,15 @@
   </div>
 </div>
 
+<div class="callout">
+  {{ icon('link') }}
+  <div class="integration-links-content">
+    <strong>{{ _('CI 接入说明') }}</strong>
+    <p class="muted small">{{ _('选择项目查看 Jenkins、GitLab CI、GitHub Actions 和通用 API 的导入示例。') }}</p>
+    {% if projects %}<div class="integration-project-links">{% for project in projects %}<a class="btn small" href="/projects/{{ project.id }}/integrations">{{ project.key }} · {{ project.name }}</a>{% endfor %}</div>{% endif %}
+  </div>
+</div>
+
 <section class="card">
   <div class="card-header">
     <div>

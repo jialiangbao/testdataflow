@@ -42,6 +42,7 @@
   "只有创建者或管理员可以删除项目": "Only the creator or an administrator can delete a project",
   "测试运行不存在": "Test run not found",
   "元数据必须为 JSON 对象": "Metadata must be a JSON object",
+  "测试结果导入包含冲突的测试标识": "Test result import contains conflicting test identities",
   "上传文件中未找到测试结果": "No test results found in uploaded files",
   "测试运行不属于当前项目": "Run does not belong to this project",
   "请选择现有运行或填写新运行名称": "Select an existing run or enter a name for a new run",

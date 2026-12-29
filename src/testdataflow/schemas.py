@@ -226,18 +226,38 @@ class CaseBulkOut(BaseModel):
 class RunCreate(BaseModel):
     name: str = Field(min_length=1, max_length=512)
     run_type: str = Field(default="MANUAL", max_length=32)
+    product_version: str | None = Field(default=None, max_length=128)
     note: str | None = None
     allure_url: str | None = Field(default=None, max_length=1024)
     metadata: dict = Field(default_factory=dict)
     selected_case_ids: list[int] | None = None
 
+    @field_validator("product_version", mode="before")
+    @classmethod
+    def clean_product_version(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("产品版本必须是文本")
+        return value.strip() or None
+
 
 class RunUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=512)
+    product_version: str | None = Field(default=None, max_length=128)
     note: str | None = None
     allure_url: str | None = Field(default=None, max_length=1024)
     metadata: dict | None = None
     selected_case_ids: list[int] | None = None
+
+    @field_validator("product_version", mode="before")
+    @classmethod
+    def clean_product_version(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("产品版本必须是文本")
+        return value.strip() or None
 
 
 class RunOut(BaseModel):
@@ -248,6 +268,7 @@ class RunOut(BaseModel):
     name: str
     run_type: str
     status: str
+    product_version: str | None = None
     note: str | None = None
     allure_url: str | None = None
     metadata: dict = Field(
@@ -327,6 +348,14 @@ class RunSummaryOut(BaseModel):
     by_class: list[ClassSummary]
 
 
+class ImportDiagnostics(BaseModel):
+    received: int
+    unique_identities: int
+    duplicate_identical: int
+    collisions: int
+    identity_fallbacks: int
+
+
 class ImportResponse(BaseModel):
     run_id: int
     run_name: str
@@ -334,3 +363,4 @@ class ImportResponse(BaseModel):
     imported: int
     updated: int
     summary: RunSummaryOut
+    diagnostics: ImportDiagnostics

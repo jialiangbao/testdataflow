@@ -96,6 +96,7 @@
           <a class="run-row-title" href="/runs/{{ run.id }}">{{ run.name }}</a>
           <div class="run-row-meta">
             <span class="badge type">{{ _(run.run_type) }}</span>
+            {% if run.product_version %}<span class="badge version">{{ _('版本 {version}', version=run.product_version) }}</span>{% else %}<span class="badge version unspecified">{{ _('未指定版本') }}</span>{% endif %}
             <span class="badge status-{{ run.status|lower }}">{{ _(run.status) }}</span>
             <span class="muted small">{{ run.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
           </div>

@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}TestDataFlow{% endblock %}</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" type="image/png" href="/static/testdataflow-icon.png?v={{ asset_version }}">
+  <link rel="apple-touch-icon" href="/static/testdataflow-icon.png?v={{ asset_version }}">
   <link rel="stylesheet" href="/static/style.css?v={{ asset_version }}">
 </head>
 <body class="{{ 'app-body' if user else 'auth-body' }}">
@@ -55,7 +56,7 @@
 <div class="shell">
   <aside class="sidebar">
     <a class="sidebar-brand" href="/">
-      <span class="brand-mark">T</span>
+      <span class="brand-mark"><img class="brand-logo" src="/static/testdataflow-icon.png?v={{ asset_version }}" alt=""></span>
       <span class="brand-text"><span class="brand-name">TestDataFlow</span><span class="brand-sub">{{ _('测试数据中心') }}</span><span class="product-version">v{{ app_version }}</span></span>
     </a>
     <nav class="sidebar-nav">
