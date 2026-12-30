@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import hashlib
 from collections import defaultdict
+from math import ceil
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -213,6 +214,7 @@ def quality_dashboard_page(
     request: Request,
     product_version: str | None = Query(default=None, max_length=128),
     run_limit: int = Query(default=30, ge=5, le=100),
+    metric: Literal["pass_rate", "failure_rate", "result_count"] = Query(default="pass_rate"),
     db: Session = Depends(get_db),
 ):
     user = _current_user(request, db)
@@ -254,35 +256,72 @@ def quality_dashboard_page(
     run_records = []
     for run in reversed(runs):
         summary = summarize_run(db, run.id)
-        if summary.total <= 0:
-            continue
+        pass_rate = (
+            summary.pass_rate if summary.total > summary.skipped else None
+        )
         run_records.append(
             {
                 "run": _run_out(db, run),
                 "summary": summary,
+                "pass_rate": pass_rate,
                 "label": (run.product_version or "未指定版本") + " · " + run.name,
             }
         )
 
-    evaluated = [item for item in run_records if item["summary"].total > item["summary"].skipped]
+    evaluated = [item for item in run_records if item["pass_rate"] is not None]
     latest = evaluated[-1] if evaluated else None
+    latest_record = run_records[-1] if run_records else None
     previous = evaluated[-2] if len(evaluated) > 1 else None
     pass_rate_change = None
-    if latest and previous:
-        pass_rate_change = round(latest["summary"].pass_rate - previous["summary"].pass_rate, 2)
+    if latest and previous and latest_record is latest:
+        pass_rate_change = round(latest["pass_rate"] - previous["pass_rate"], 2)
+
+    run_numbers: dict[str, int] = defaultdict(int)
+    for item in run_records:
+        version = item["run"].product_version or "未指定版本"
+        run_numbers[version] += 1
+        item["run_number"] = run_numbers[version]
 
     chart_width, chart_height = 1000, 260
     chart_padding = {"left": 56, "right": 22, "top": 20, "bottom": 38}
     chart_series = []
+    chart_runs = (
+        [item for item in run_records if item["summary"].total > 0]
+        if metric == "result_count"
+        else evaluated
+    )
     grouped_chart_runs: dict[str, list[dict]] = defaultdict(list)
-    for item in evaluated:
+    for item in chart_runs:
         grouped_chart_runs[item["run"].product_version or "未指定版本"].append(item)
 
+    chart_y_max = (
+        100
+        if metric in {"pass_rate", "failure_rate"}
+        else max(
+            1,
+            ceil(max((item["summary"].total for item in chart_runs), default=1) / 10) * 10,
+        )
+    )
+    if metric == "pass_rate":
+        tick_values = [(100, False), (95, True), (50, False), (0, False)]
+    elif metric == "failure_rate":
+        tick_values = [(100, False), (50, False), (5, True), (0, False)]
+    else:
+        tick_values = [
+            (chart_y_max, False),
+            (round(chart_y_max / 2), False),
+            (0, False),
+        ]
     plot_width = chart_width - chart_padding["left"] - chart_padding["right"]
     plot_height = chart_height - chart_padding["top"] - chart_padding["bottom"]
     y_ticks = [
-        {"value": value, "y": round(chart_padding["top"] + (100 - value) / 100 * plot_height, 1), "threshold": value == 95}
-        for value in (100, 95, 50, 0)
+        {
+            "value": value,
+            "label": f"{value}%" if metric != "result_count" else str(value),
+            "y": round(chart_padding["top"] + (chart_y_max - value) / chart_y_max * plot_height, 1),
+            "threshold": threshold,
+        }
+        for value, threshold in tick_values
     ]
     for version, items in sorted(grouped_chart_runs.items(), key=lambda pair: pair[0]):
         chart_points = []
@@ -293,19 +332,38 @@ def quality_dashboard_page(
         for index, item in enumerate(items):
             summary = item["summary"]
             run = item["run"]
+            if metric == "pass_rate":
+                value = item["pass_rate"]
+                denominator = summary.total - summary.skipped
+                fraction = f"{summary.passed} / {denominator}"
+                fraction_label = "通过数 / 有效结果数"
+            elif metric == "failure_rate":
+                denominator = summary.total - summary.skipped
+                failed = summary.failed + summary.error
+                value = round(failed / denominator * 100, 2)
+                fraction = f"{failed} / {denominator}"
+                fraction_label = "失败和错误数 / 有效结果数"
+            else:
+                value = summary.total
+                denominator = summary.total
+                fraction = ""
+                fraction_label = ""
             x = (
                 chart_padding["left"] + plot_width / 2
                 if len(items) == 1
                 else chart_padding["left"] + plot_width * index / (len(items) - 1)
             )
-            y = chart_padding["top"] + (100 - summary.pass_rate) / 100 * plot_height
+            y = chart_padding["top"] + (chart_y_max - value) / chart_y_max * plot_height
             run_time = run.completed_at or run.created_at
             chart_points.append(
                 {
                     "x": round(x, 1),
                     "y": round(y, 1),
-                    "rate": summary.pass_rate,
-                    "run_number": index + 1,
+                    "value": value,
+                    "fraction": fraction,
+                    "fraction_label": fraction_label,
+                    "denominator": denominator,
+                    "run_number": item["run_number"],
                     "date_label": run_time.strftime("%m-%d"),
                     "show_tick": index in tick_indices,
                     "run_id": run.id,
@@ -328,7 +386,7 @@ def quality_dashboard_page(
                 "version": version,
                 "points": chart_points,
                 "path": chart_path,
-                "latest_rate": chart_points[-1]["rate"],
+                "latest_value": chart_points[-1]["value"],
                 "count": len(chart_points),
                 "recent_runs": list(reversed(chart_points[-5:])),
             }
@@ -343,22 +401,67 @@ def quality_dashboard_page(
     ).all()
     for run in all_version_runs:
         summary = summarize_run(db, run.id)
-        if summary.total:
-            grouped_versions[run.product_version or "未指定版本"].append({"run": run, "summary": summary})
+        grouped_versions[run.product_version or "未指定版本"].append(
+            {"run": run, "summary": summary}
+        )
+
+    failure_keys_by_version: dict[str, set[str]] = defaultdict(set)
+    all_version_run_ids = [run.id for run in all_version_runs]
+    if all_version_run_ids:
+        version_failure_rows = db.execute(
+            select(TestRun.product_version, TestResult.result_key)
+            .join(TestRun, TestRun.id == TestResult.run_id)
+            .where(
+                TestRun.id.in_(all_version_run_ids),
+                TestResult.status.in_(("failed", "error")),
+            )
+        ).all()
+        for version, result_key in version_failure_rows:
+            failure_keys_by_version[version or "未指定版本"].add(result_key)
+
     version_summaries = []
-    for version, items in sorted(grouped_versions.items(), key=lambda pair: pair[0]):
-        rates = [item["summary"].pass_rate for item in items if item["summary"].total > item["summary"].skipped]
+    for version, items in grouped_versions.items():
+        rates = [
+            item["summary"].pass_rate
+            for item in items
+            if item["summary"].total > item["summary"].skipped
+        ]
+        newest_evaluated = next(
+            (item for item in items if item["summary"].total > item["summary"].skipped),
+            None,
+        )
         newest = items[0]
+        sparkline_rates = list(reversed(rates))[-12:]
+        sparkline_points = []
+        for index, rate in enumerate(sparkline_rates):
+            x = (
+                55
+                if len(sparkline_rates) == 1
+                else 3 + 104 * index / (len(sparkline_rates) - 1)
+            )
+            y = 29 - rate / 100 * 26
+            sparkline_points.append((round(x, 1), round(y, 1)))
+        sparkline_path = " ".join(
+            ("M" if index == 0 else "L") + f"{x},{y}"
+            for index, (x, y) in enumerate(sparkline_points)
+        )
+        latest_at = newest["run"].completed_at or newest["run"].created_at
         version_summaries.append(
             {
                 "version": version,
                 "runs": len(items),
-                "latest_rate": newest["summary"].pass_rate,
+                "latest_rate": newest_evaluated["summary"].pass_rate if newest_evaluated else None,
                 "average_rate": round(sum(rates) / len(rates), 2) if rates else None,
+                "minimum_rate": min(rates) if rates else None,
                 "latest_total": newest["summary"].total,
-                "latest_at": newest["run"].completed_at or newest["run"].created_at,
+                "latest_evaluated_total": newest_evaluated["summary"].total if newest_evaluated else None,
+                "failure_identities": len(failure_keys_by_version[version]),
+                "sparkline_path": sparkline_path,
+                "sparkline_count": len(sparkline_points),
+                "latest_at": latest_at,
             }
         )
+    version_summaries.sort(key=lambda item: item["latest_at"], reverse=True)
 
     run_ids = [item["run"].id for item in run_records]
     failure_groups: dict[str, dict] = {}
@@ -383,6 +486,11 @@ def quality_dashboard_page(
     else:
         failures = []
 
+    metric_label = {
+        "pass_rate": "通过率",
+        "failure_rate": "失败率",
+        "result_count": "测试结果数",
+    }[metric]
     return templates.TemplateResponse(
         request,
         "quality_dashboard.html",
@@ -394,9 +502,12 @@ def quality_dashboard_page(
             "versions": versions,
             "selected_version": selected_version,
             "run_limit": run_limit,
+            "metric": metric,
+            "metric_label": metric_label,
             "run_records": list(reversed(run_records)),
             "evaluated_count": len(evaluated),
             "latest": latest,
+            "latest_record": latest_record,
             "previous": previous,
             "pass_rate_change": pass_rate_change,
             "version_summaries": version_summaries,

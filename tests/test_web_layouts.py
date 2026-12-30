@@ -106,6 +106,9 @@ def test_new_layout_pages_render_with_data(session_client: TestClient, project):
     assert "版本质量汇总" in quality_page.text
     assert "0.3.26" in quality_page.text
     assert "0.3.27" in quality_page.text
+    assert 'name="product_version"' in quality_page.text
+    assert 'name="metric"' in quality_page.text
+    assert 'name="run_limit"' in quality_page.text
     assert "66.67%" in quality_page.text
     assert quality_page.context["run_records"][0]["run"].id == newer_run_id
     assert len(quality_page.context["run_records"]) == 1
@@ -135,6 +138,15 @@ def test_new_layout_pages_render_with_data(session_client: TestClient, project):
         "0.3.26",
         "0.3.27",
     }
+    version_rows = all_versions_quality.context["version_summaries"]
+    assert [item["version"] for item in version_rows] == ["0.3.27", "0.3.26"]
+    assert all(item["runs"] == 1 for item in version_rows)
+    assert all(item["latest_rate"] == 66.67 for item in version_rows)
+    assert all(item["minimum_rate"] == 66.67 for item in version_rows)
+    assert all(item["failure_identities"] == 1 for item in version_rows)
+    assert all(item["sparkline_count"] == 1 for item in version_rows)
+    assert "version-sparkline" in all_versions_quality.text
+    assert "最近 200 次运行" in all_versions_quality.text
 
     run_page = session_client.get(f"/runs/{run_id}").text
     assert "test_failure" in run_page
@@ -142,6 +154,129 @@ def test_new_layout_pages_render_with_data(session_client: TestClient, project):
     assert 'value="0.3.26"' in run_page
     assert "按类分布" in run_page
     assert "EventsTest" in run_page
+
+
+def test_quality_dashboard_marks_empty_and_all_skipped_runs_not_calculable(
+    session_client: TestClient, project
+):
+    project_id = project["id"]
+
+    def create_run(name: str, results: list[dict] | None = None) -> int:
+        response = session_client.post(
+            f"/api/v1/projects/{project_id}/runs",
+            json={"name": name, "product_version": "1.0.0"},
+        )
+        assert response.status_code == 201, response.text
+        run_id = response.json()["id"]
+        if results is not None:
+            pushed = session_client.post(f"/api/v1/runs/{run_id}/results", json=results)
+            assert pushed.status_code == 200, pushed.text
+        return run_id
+
+    evaluated_run_id = create_run(
+        "evaluated-run",
+        [
+            {"name": "test_pass", "class_name": "Suite", "status": "passed"},
+            {"name": "test_fail", "class_name": "Suite", "status": "failed"},
+            {"name": "test_skip", "class_name": "Suite", "status": "skipped"},
+        ],
+    )
+    skipped_run_id = create_run(
+        "all-skipped-run",
+        [{"name": "test_skip", "class_name": "Suite", "status": "skipped"}],
+    )
+    empty_run_id = create_run("empty-run")
+
+    response = session_client.get(f"/projects/{project_id}/quality")
+    assert response.status_code == 200
+    assert response.context["evaluated_count"] == 1
+    assert response.context["latest"]["run"].id == evaluated_run_id
+    assert response.context["latest_record"]["run"].id == empty_run_id
+    assert response.context["latest_record"]["pass_rate"] is None
+    assert response.context["run_records"][0]["run"].id == empty_run_id
+    assert response.context["run_records"][1]["pass_rate"] is None
+    assert response.context["run_records"][1]["run"].id == skipped_run_id
+    assert response.context["run_records"][2]["run"].id == evaluated_run_id
+    assert response.context["run_records"][2]["run_number"] == 1
+    assert response.context["run_records"][0]["summary"].total == 0
+    assert response.context["chart_series"][0]["points"][0]["value"] == 50.0
+    assert response.context["chart_series"][0]["points"][0]["passed"] == 1
+    assert response.context["chart_series"][0]["points"][0]["denominator"] == 2
+    assert response.context["version_summaries"][0]["latest_rate"] == 50.0
+    version_summary = response.context["version_summaries"][0]
+    assert version_summary["runs"] == 3
+    assert version_summary["average_rate"] == 50.0
+    assert version_summary["minimum_rate"] == 50.0
+    assert version_summary["latest_total"] == 0
+    assert version_summary["latest_evaluated_total"] == 3
+    assert version_summary["failure_identities"] == 1
+    assert version_summary["sparkline_count"] == 1
+    assert version_summary["sparkline_path"]
+    assert 'data-fraction="1 / 2"' in response.text
+    assert 'class="quality-tooltip-rate"' in response.text
+    assert response.text.count("不可计算") >= 2
+    assert "#01" in response.text and "#02" in response.text and "#03" in response.text
+
+    only_skipped_project = session_client.post(
+        "/api/v1/projects", json={"name": "Only skipped quality project"}
+    ).json()
+    only_skipped_run = session_client.post(
+        f"/api/v1/projects/{only_skipped_project['id']}/runs",
+        json={"name": "only-skipped", "product_version": "2.0.0"},
+    ).json()
+    pushed = session_client.post(
+        f"/api/v1/runs/{only_skipped_run['id']}/results",
+        json=[{"name": "test_skip", "class_name": "Suite", "status": "skipped"}],
+    )
+    assert pushed.status_code == 200, pushed.text
+    only_skipped = session_client.get(
+        f"/projects/{only_skipped_project['id']}/quality"
+    )
+    assert only_skipped.status_code == 200
+    assert only_skipped.context["evaluated_count"] == 0
+    assert only_skipped.context["chart_series"] == []
+    assert only_skipped.context["latest_record"]["pass_rate"] is None
+    assert "不可计算" in only_skipped.text
+    assert "当前窗口内的运行均没有可计算通过率" in only_skipped.text
+
+    failure_view = session_client.get(
+        f"/projects/{project_id}/quality", params={"metric": "failure_rate"}
+    )
+    assert failure_view.status_code == 200
+    assert failure_view.context["metric"] == "failure_rate"
+    assert failure_view.context["chart_series"][0]["points"][0]["value"] == 50.0
+    assert [tick["value"] for tick in failure_view.context["chart_y_ticks"]] == [
+        100,
+        50,
+        5,
+        0,
+    ]
+    assert failure_view.context["chart_y_ticks"][2]["threshold"] is True
+    assert 'value="failure_rate" selected' in failure_view.text
+    assert "失败与错误计入分子" in failure_view.text
+
+    count_view = session_client.get(
+        f"/projects/{project_id}/quality", params={"metric": "result_count"}
+    )
+    assert count_view.status_code == 200
+    assert count_view.context["metric"] == "result_count"
+    assert [point["value"] for point in count_view.context["chart_series"][0]["points"]] == [
+        3,
+        1,
+    ]
+    assert [tick["label"] for tick in count_view.context["chart_y_ticks"]] == [
+        "10",
+        "5",
+        "0",
+    ]
+    assert all(not tick["threshold"] for tick in count_view.context["chart_y_ticks"])
+    assert 'value="result_count" selected' in count_view.text
+    assert "包含跳过项" in count_view.text
+
+    invalid_metric = session_client.get(
+        f"/projects/{project_id}/quality", params={"metric": "duration"}
+    )
+    assert invalid_metric.status_code == 422
 
 
 def test_ci_integration_guide_is_project_scoped_and_linked(session_client: TestClient, project):
