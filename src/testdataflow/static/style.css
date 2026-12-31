@@ -1305,3 +1305,54 @@ select { cursor: pointer; }
   .run-card { flex-direction: column; }
   .run-card-actions { flex-direction: row; align-items: center; }
 }
+
+/* ---------- Case repository tree and half-window editor ---------- */
+.repo-layout {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  transition: grid-template-columns .18s ease;
+}
+.repo-layout.tree-collapsed > .tree-pane { display: none; }
+.repo-layout.tree-collapsed > .tree-hover-trigger { display: inline-grid; }
+.repo-layout.tree-hover-open,
+.repo-layout.tree-pinned { grid-template-columns: 244px minmax(0, 1fr); }
+.repo-layout.tree-hover-open > .tree-pane,
+.repo-layout.tree-pinned > .tree-pane { display: block; }
+.repo-layout.tree-hover-open > .tree-hover-trigger,
+.repo-layout.tree-pinned > .tree-hover-trigger { display: none; }
+.tree-hover-trigger {
+  display: none;
+  position: absolute;
+  z-index: 8;
+  top: 0;
+  left: 0;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  padding: 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: var(--shadow-sm);
+}
+.tree-hover-trigger:hover, .tree-hover-trigger:focus-visible { color: var(--primary); border-color: var(--primary); outline: none; }
+.tree-hover-trigger svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tree-header-actions { display: flex; align-items: center; gap: 3px; }
+.tree-pin-btn[aria-pressed="true"] { color: var(--primary); background: var(--primary-soft); }
+.tree-pin-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.case-drawer { width: 50vw; min-width: 460px; }
+.case-drawer::backdrop { background: rgba(15, 23, 42, .18); }
+.case-drawer .case-form { max-width: none; }
+@media (max-width: 900px) {
+  .repo-layout.tree-hover-open, .repo-layout.tree-pinned { grid-template-columns: 190px minmax(0, 1fr); }
+  .case-drawer { width: 72vw; min-width: 0; }
+}
+@media (max-width: 600px) {
+  .repo-layout.tree-hover-open, .repo-layout.tree-pinned { grid-template-columns: 150px minmax(0, 1fr); gap: 8px; }
+  .tree-pane { padding: 10px 6px; }
+  .list-pane { min-width: 0; }
+  .case-drawer { width: 100vw; }
+}
+@media (prefers-reduced-motion: reduce) { .repo-layout { transition: none; } }

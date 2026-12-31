@@ -79,6 +79,12 @@ def test_new_layout_pages_render_with_data(session_client: TestClient, project):
     assert '<dialog class="case-drawer" id="case-drawer"' in cases_page
     assert 'aria-labelledby="case-title" data-managed-close' in cases_page
     assert 'id="case-cancel-btn"' in cases_page
+    assert 'id="case-source"' not in cases_page
+    assert '来源' not in cases_page
+    assert 'id="tree-hover-trigger"' in cases_page
+    assert 'aria-label="固定模块树"' in cases_page
+    assert 'data-tree-pin' in cases_page
+    assert 'tree-collapsed' in cases_page
     assert 'id="detail-placeholder"' not in cases_page
     assert 'aria-label="新建模块"' in cases_page
     assert '<select id="case-folder">' in cases_page

@@ -29,9 +29,12 @@
 {% endmacro %}
 
 {% block content %}
-<div class="repo-layout">
-  <aside class="tree-pane">
-    <div class="tree-header"><div class="pane-title">{{ icon('folder') }} {{ _('模块') }}</div><button type="button" class="icon-btn" data-add-folder="" title="{{ _('新建模块') }}" aria-label="{{ _('新建模块') }}">{{ icon('plus') }}</button></div>
+<div class="repo-layout tree-collapsed" id="case-repository" data-project-id="{{ project.id }}">
+  <button type="button" class="tree-hover-trigger" id="tree-hover-trigger" aria-label="{{ _('显示模块树') }}" title="{{ _('显示模块树') }}" aria-controls="case-tree-pane" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3.5" width="18" height="17" rx="2"></rect><path d="M9 3.75v16.5"></path><path d="m12.5 9 2.5 3-2.5 3"></path></svg>
+  </button>
+  <aside class="tree-pane" id="case-tree-pane">
+    <div class="tree-header"><div class="pane-title">{{ icon('folder') }} {{ _('模块') }}</div><div class="tree-header-actions"><button type="button" class="icon-btn tree-pin-btn" data-tree-pin aria-label="{{ _('固定模块树') }}" title="{{ _('固定模块树') }}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 5 5-3 1-3 3v4l-2 1-2-2v-3l-3-3 1-3z"></path><path d="m10 14-6 6"></path></svg></button><button type="button" class="icon-btn" data-add-folder="" title="{{ _('新建模块') }}" aria-label="{{ _('新建模块') }}">{{ icon('plus') }}</button></div></div>
     <nav class="tree-nav">
       <a class="tree-item {% if not active_folder %}active{% endif %}" style="--depth: 0" href="{{ folder_url(none) }}">
         {{ icon('list') }}<span class="tree-name">{{ _('全部用例') }}</span><span class="tree-count">{{ total_all }}</span>
@@ -177,14 +180,6 @@
                 <option value="high">{{ _('高') }}</option>
                 <option value="medium">{{ _('中') }}</option>
                 <option value="low">{{ _('低') }}</option>
-              </select>
-            </label>
-            <label class="field"><span>{{ _('来源') }}</span>
-              <select id="case-source">
-                <option value="manual">{{ _('手工') }}</option>
-                <option value="automated">{{ _('自动化') }}</option>
-                <option value="junit">junit</option>
-                <option value="api">api</option>
               </select>
             </label>
           </div>
@@ -347,6 +342,60 @@
     }
   });
 
+  function setTreePinned(pinned) {
+    const layout = el('case-repository');
+    layout.classList.toggle('tree-pinned', pinned);
+    layout.classList.toggle('tree-collapsed', !pinned);
+    layout.classList.remove('tree-hover-open');
+    const trigger = el('tree-hover-trigger');
+    trigger.hidden = pinned;
+    trigger.setAttribute('aria-expanded', 'false');
+    const pin = layout.querySelector('[data-tree-pin]');
+    pin.setAttribute('aria-pressed', String(pinned));
+    const label = TDF.t(pinned ? '取消固定模块树' : '固定模块树');
+    pin.setAttribute('aria-label', label);
+    pin.title = label;
+    try { localStorage.setItem(`tdf-case-tree-pinned-${projectId}`, String(pinned)); } catch (_) {}
+  }
+
+  function showTreeOnHover() {
+    const layout = el('case-repository');
+    if (!layout.classList.contains('tree-collapsed')) return;
+    clearTimeout(window._caseTreeHideTimer);
+    layout.classList.add('tree-hover-open');
+    el('tree-hover-trigger').setAttribute('aria-expanded', 'true');
+  }
+
+  function hideTreeAfterLeave() {
+    clearTimeout(window._caseTreeHideTimer);
+    window._caseTreeHideTimer = setTimeout(() => {
+      const trigger = el('tree-hover-trigger');
+      const tree = el('case-tree-pane');
+      if (!trigger.matches(':hover') && !tree.matches(':hover') && !tree.contains(document.activeElement)) {
+        el('case-repository').classList.remove('tree-hover-open');
+        trigger.setAttribute('aria-expanded', 'false');
+      }
+    }, 140);
+  }
+
+  function bindTreeLayout() {
+    const layout = el('case-repository');
+    const trigger = el('tree-hover-trigger');
+    const tree = el('case-tree-pane');
+    trigger.onpointerenter = showTreeOnHover;
+    trigger.onpointerleave = hideTreeAfterLeave;
+    trigger.onfocus = showTreeOnHover;
+    trigger.onblur = hideTreeAfterLeave;
+    tree.onpointerenter = showTreeOnHover;
+    tree.onpointerleave = hideTreeAfterLeave;
+    layout.querySelector('[data-tree-pin]').onclick = () => {
+      setTreePinned(!layout.classList.contains('tree-pinned'));
+    };
+    let pinned = false;
+    try { pinned = localStorage.getItem(`tdf-case-tree-pinned-${projectId}`) === 'true'; } catch (_) {}
+    setTreePinned(pinned);
+  }
+
   function editorState() {
     return JSON.stringify({
       fields: [...el('case-form').querySelectorAll('input, select, textarea')]
@@ -463,18 +512,6 @@
     if (last) last.querySelector('textarea').focus();
   });
 
-  function fillSource(value) {
-    const select = el('case-source');
-    const source = value || 'manual';
-    if (![...select.options].some((option) => option.value === source)) {
-      const option = document.createElement('option');
-      option.value = source;
-      option.textContent = source;
-      select.appendChild(option);
-    }
-    select.value = source;
-  }
-
   function syncUrl(caseId, isNew) {
     const params = new URLSearchParams(location.search);
     params.delete('case');
@@ -507,7 +544,6 @@
       el('case-class').value = data.class_name || '';
       setFolderValue(data.folder_path);
       el('case-priority').value = data.priority || '';
-      fillSource(data.source);
       el('case-automated').value = data.automated ? 'true' : 'false';
       el('case-tags').value = (data.tags || []).join(', ');
       el('case-description').value = data.description || '';
@@ -534,7 +570,6 @@
     ['case-name', 'case-identifier', 'case-class',
      'case-tags', 'case-description', 'case-preconditions'].forEach((id) => { el(id).value = ''; });
     el('case-priority').value = '';
-    fillSource('manual');
     el('case-automated').value = 'false';
     setFolderValue(baseParams.folder && baseParams.folder !== '__none__' ? baseParams.folder : '');
     steps = [{ action: '', expected: '' }];
@@ -545,6 +580,7 @@
   }
 
   function bindRepository() {
+    bindTreeLayout();
     bindFolders();
     document.querySelectorAll('.case-row').forEach((row) => {
       row.addEventListener('click', (event) => {
@@ -589,7 +625,6 @@
       class_name: el('case-class').value.trim() || null,
       folder: el('case-folder').value.trim() || null,
       priority: el('case-priority').value || null,
-      source: el('case-source').value || null,
       automated: el('case-automated').value === 'true',
       tags: el('case-tags').value.split(',').map((item) => item.trim()).filter(Boolean),
       description: el('case-description').value.trim() || null,
