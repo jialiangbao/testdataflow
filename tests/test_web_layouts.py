@@ -30,6 +30,11 @@ def test_new_layout_pages_render_with_data(session_client: TestClient, project):
     )
     assert created_case.status_code == 201, created_case.text
     case = created_case.json()
+    low_priority_case = session_client.post(
+        f"/api/v1/projects/{project_id}/cases",
+        json={"name": "Low priority sample", "priority": "low"},
+    )
+    assert low_priority_case.status_code == 201, low_priority_case.text
 
     imported = session_client.post(
         f"/api/v1/projects/{project_id}/runs/import",
@@ -76,9 +81,16 @@ def test_new_layout_pages_render_with_data(session_client: TestClient, project):
     assert "执行类型" in cases_page
     assert "仅用于分类和筛选，不影响执行类型" in cases_page
     assert "标记为自动化用例" not in cases_page
-    assert '<dialog class="case-drawer" id="case-drawer"' in cases_page
+    assert '<dialog class="case-modal" id="case-drawer"' in cases_page
     assert 'aria-labelledby="case-title" data-managed-close' in cases_page
     assert 'id="case-cancel-btn"' in cases_page
+    assert 'class="case-table"' in cases_page
+    assert 'data-case-action="detail"' in cases_page
+    assert 'data-case-action="edit"' in cases_page
+    assert 'data-case-action="delete"' in cases_page
+    assert 'id="case-api-docs-btn"' in cases_page
+    assert "/api/v1/projects/" in cases_page and "/cases/bulk" in cases_page
+    assert "Authorization: Bearer $TDF_API_KEY" in cases_page
     assert 'id="case-source"' not in cases_page
     assert '来源' not in cases_page
     assert 'id="tree-hover-trigger"' in cases_page
@@ -93,6 +105,13 @@ def test_new_layout_pages_render_with_data(session_client: TestClient, project):
     assert 'data-delete-folder=' in cases_page
     assert 'aria-expanded="false"' in cases_page
     assert 'id="folder-create-form"' in cases_page
+    priority_filtered = session_client.get(
+        f"/projects/{project_id}/cases", params={"priority": "high"}
+    )
+    assert priority_filtered.status_code == 200
+    assert "Total Events count check" in priority_filtered.text
+    assert "Low priority sample" not in priority_filtered.text
+    assert priority_filtered.context["filter_priority"] == "high"
     active_folder = session_client.get(
         f"/projects/{project_id}/cases", params={"folder": "Operations/Events"}
     )
