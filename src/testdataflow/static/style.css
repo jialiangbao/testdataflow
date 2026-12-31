@@ -950,6 +950,61 @@ select { cursor: pointer; }
   .case-drawer .case-form, .case-drawer .detail-top, .case-drawer-footer { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .case-drawer[open] { animation: none; } }
+
+.list-head-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.case-table-wrap { min-width: 0; overflow: auto; border-top: 1px solid var(--border); }
+.case-table { width: 100%; min-width: 940px; border-collapse: collapse; table-layout: fixed; }
+.case-table th, .case-table td { padding: 9px 10px; border-bottom: 1px solid #edf0f4; text-align: left; vertical-align: middle; }
+.case-table th { height: 38px; background: #fcfdff; color: var(--muted); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.case-table td { height: 62px; color: var(--text-soft); font-size: 11px; }
+.case-table .case-select-col { width: 42px; padding-left: 10px; padding-right: 6px; text-align: center; }
+.case-table .case-name-col { width: 31%; }
+.case-table .case-module-col { width: 16%; }
+.case-table .case-type-col { width: 11%; }
+.case-table .case-priority-col { width: 10%; }
+.case-table .case-actions-col { width: 118px; }
+.case-table input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--primary); vertical-align: middle; cursor: pointer; }
+.case-table-row { transition: background .12s; }
+.case-table-row:hover { background: #f8f9fd; }
+.case-table-row.active { background: #f3f2ff; }
+.case-table-row.active td:first-child { box-shadow: inset 3px 0 var(--primary); }
+.case-row-title { display: block; border: 0; padding: 0; background: transparent; color: var(--text); text-align: left; font-size: 13px; font-weight: 700; line-height: 1.4; cursor: pointer; }
+.case-row-title:hover { color: var(--primary); }
+.case-row-sub { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: #8190a8; font-size: 10px; white-space: nowrap; }
+.case-row-sub .mono { overflow: hidden; text-overflow: ellipsis; }
+.case-row-actions { display: flex; align-items: center; gap: 4px; }
+.case-row-action { width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.case-row-action:hover, .case-row-action:focus-visible { border-color: var(--border); background: #fff; color: var(--primary); }
+.case-row-action.danger-hover:hover, .case-row-action.danger-hover:focus-visible { border-color: #fecdd3; background: var(--danger-soft); color: var(--danger); }
+.case-row-action .icon { width: 15px; height: 15px; }
+.case-modal { position: fixed; inset: 0; margin: auto; width: min(84vw, 1480px); height: min(88vh, 960px); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 24px 70px rgba(15, 23, 42, .24); overflow: hidden; }
+.case-modal::backdrop { background: rgba(15, 23, 42, .48); backdrop-filter: blur(2px); }
+.case-modal[open] { animation: case-modal-in .16s ease-out; }
+@keyframes case-modal-in { from { opacity: 0; transform: scale(.985) translateY(4px); } to { opacity: 1; transform: none; } }
+.case-modal .detail-editor { height: 100%; display: flex; flex-direction: column; }
+.case-modal .case-form { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px 26px 30px; gap: 22px; }
+.case-modal .detail-top { flex: none; padding: 18px 24px; }
+.case-modal .detail-top h2 { max-width: none; white-space: normal; overflow-wrap: anywhere; }
+.case-modal-footer, .case-drawer-footer { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; border-top: 1px solid var(--border); background: var(--surface); }
+.case-drawer-actions { display: flex; gap: 10px; margin-left: auto; }
+.case-api-dialog { position: fixed; inset: 0; margin: auto; width: min(920px, 90vw); max-width: none; max-height: 86vh; padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: 0 24px 70px rgba(15, 23, 42, .24); overflow: hidden; }
+.case-api-dialog::backdrop { background: rgba(15, 23, 42, .48); backdrop-filter: blur(2px); }
+.case-api-panel { display: flex; flex-direction: column; max-height: 86vh; }
+.case-api-header { display: flex; align-items: flex-start; gap: 20px; padding: 20px 22px; border-bottom: 1px solid var(--border); }
+.case-api-header > div { flex: 1; min-width: 0; }
+.case-api-header h2 { font-size: 18px; margin-top: 4px; }
+.case-api-header p, .case-api-body p { margin-top: 7px; }
+.case-api-body { padding: 18px 22px; overflow: auto; }
+.case-api-endpoint { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.case-api-endpoint code { padding: 5px 8px; border-radius: 6px; background: var(--surface-soft); color: var(--text-soft); font-size: 12px; }
+.method-badge { padding: 4px 8px; border-radius: 6px; background: var(--success-soft); color: var(--success); font-size: 10px; font-weight: 700; }
+.case-api-code-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; font-size: 12px; font-weight: 700; }
+.case-api-code { margin: 8px 0 10px; padding: 16px; border-radius: 10px; background: #111827; color: #e5e7eb; overflow: auto; font: 12px/1.55 var(--mono); }
+.case-api-code code { white-space: pre; }
+.case-api-footer { display: flex; justify-content: flex-end; padding: 12px 22px; border-top: 1px solid var(--border); }
+@media (max-width: 1100px) { .case-modal { width: 94vw; height: 92vh; } .case-modal .case-form { padding: 18px; } }
+@media (max-width: 700px) { .list-head-actions { flex-wrap: wrap; justify-content: flex-end; } .case-modal { width: 96vw; height: 94vh; } .case-modal .detail-top, .case-modal .case-form, .case-drawer-footer { padding: 14px; } .case-api-dialog { width: 96vw; max-height: 92vh; } .case-api-panel { max-height: 92vh; } .case-api-header, .case-api-body { padding: 14px; } }
+@media (prefers-reduced-motion: reduce) { .case-modal[open] { animation: none; } }
 .detail-top {
   display: flex;
   justify-content: space-between;

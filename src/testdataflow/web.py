@@ -530,6 +530,7 @@ def cases_page(
     automated: Annotated[
         bool | None, Query(), BeforeValidator(lambda value: None if value == "" else value)
     ] = None,
+    priority: str | None = Query(default=None, max_length=32),
     folder: str | None = Query(default=None, max_length=1024),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
@@ -587,6 +588,8 @@ def cases_page(
         conditions.append(cast(Case.tags, String).like(f'%"{tag.strip()}"%'))
     if automated is not None:
         conditions.append(Case.automated.is_(automated))
+    if priority:
+        conditions.append(Case.priority == priority.strip())
 
     if page_size not in (10, 20, 30, 50, 100):
         raise HTTPException(status_code=422, detail="Unsupported page size")
@@ -614,6 +617,7 @@ def cases_page(
                 if automated is None
                 else ("true" if automated else "false")
             ),
+            "priority": priority,
         }.items()
         if value
     }
@@ -654,6 +658,7 @@ def cases_page(
             "filter_automated": (
                 "" if automated is None else ("true" if automated else "false")
             ),
+            "filter_priority": priority or "",
             "all_tags": all_tags,
             "base_params": base_params,
             "folder_url": folder_url,
